@@ -21,17 +21,3 @@ services:
         value: admin@syndicateprime.gg
       - key: ADMIN_SEED_PASSWORD
         sync: false
-
-  - type: web
-    name: syndicate-prime-frontend
-    runtime: node
-    rootDir: frontend
-    buildCommand: npm install && npm run build
-    startCommand: npm start
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: NEXT_PUBLIC_API_BASE_URL
-        sync: false
-      - key: NEXT_PUBLIC_SITE_URL
-        sync: false
