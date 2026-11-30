@@ -9,6 +9,7 @@ import { apiFetch } from '@/lib/api';
 import { SAMPLE_EVENTS } from '@/lib/sampleData';
 import { TournamentEvent } from '@/lib/types';
 import { StatusBadge } from '@/components/StatusBadge';
+import { PageShell } from '@/components/PageShell';
 
 export default function EventDetailPage() {
   const params = useParams<{ slug: string }>();
@@ -36,23 +37,24 @@ export default function EventDetailPage() {
   }
 
   return (
-    <div className="pb-20">
-      <div className="relative border-b border-[var(--sp-line)] bg-[var(--sp-deep-black)]">
-        <div className="relative h-64 w-full overflow-hidden md:h-80">
-          <Image
-            src={event.bannerUrl || '/images/event-banner-1.jpg'}
-            alt={event.title}
-            fill
-            className="object-cover opacity-50"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#080808] via-[#080808]/60 to-transparent" />
-        </div>
+    <PageShell>
+      <div className="pb-20">
+        <div className="relative border-b border-[var(--sp-line)] bg-[#080607]">
+          <div className="relative h-64 w-full overflow-hidden md:h-80">
+            <Image
+              src={event.bannerUrl || '/images/event-banner-1.jpg'}
+              alt={event.title}
+              fill
+              className="object-cover opacity-50"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#080607] via-[#080607]/60 to-transparent" />
+          </div>
 
-        <div className="sp-container relative -mt-24 pb-10">
-          <StatusBadge status={event.status} />
-          <h1 className="font-display mt-3 text-4xl text-white md:text-6xl">
-            {event.title}
-          </h1>
+          <div className="sp-container relative -mt-24 pb-10">
+            <StatusBadge status={event.status} />
+            <h1 className="font-heading mt-3 text-3xl text-[#f3dcdc] md:text-5xl">
+              {event.title}
+            </h1>
           {event.subtitle && (
             <p className="mt-2 max-w-2xl text-sm text-[var(--sp-muted)] md:text-base">
               {event.subtitle}
@@ -196,5 +198,6 @@ export default function EventDetailPage() {
         </div>
       </div>
     </div>
+    </PageShell>
   );
 }

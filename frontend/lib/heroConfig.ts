@@ -77,7 +77,7 @@ export const HERO_CONFIG = {
   socials: [
     { id: 'x', label: 'X', href: 'https://x.com' },
     { id: 'discord', label: 'Discord', href: 'https://discord.com' },
-    { id: 'instagram', label: 'Instagram', href: 'https://instagram.com' },
-    { id: 'youtube', label: 'YouTube', href: 'https://youtube.com' },
+    { id: 'instagram', label: 'Instagram', href: 'https://www.instagram.com/syndiacteprime/' },
+    { id: 'youtube', label: 'YouTube', href: 'https://www.youtube.com/@SyndiactePrime' },
   ],
 } as const;

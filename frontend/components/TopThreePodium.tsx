@@ -21,22 +21,20 @@ export function TopThreePodium({
           <Link
             key={row.teamId}
             href={`/teams/${row.teamSlug}`}
-            className={`group relative flex flex-col justify-between border p-5 transition-all hover:-translate-y-0.5 ${
+            className={`group relative flex flex-col justify-between p-5 transition-all hover:-translate-y-1 ${
               isFirst
-                ? 'border-[var(--sp-red)] bg-[#111111] text-white'
+                ? 'sp-hud-glass border-[var(--sp-red)]/60 text-white'
                 : light
-                ? 'border-[#d8d3d3] bg-white text-[#111111] hover:border-[var(--sp-red)]'
-                : 'border-[var(--sp-line)] bg-[var(--sp-panel)] text-white hover:border-[var(--sp-red)]'
+                ? 'sp-card-light text-[#110b0c]'
+                : 'sp-card sp-bracket-tl text-white'
             }`}
           >
             <div className="flex items-center justify-between">
               <span
-                className={`font-numeric inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold uppercase tracking-wider ${
+                className={`font-numeric inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] ${
                   isFirst
-                    ? 'bg-[var(--sp-red)] text-white'
-                    : light
-                    ? 'bg-[#111111] text-white'
-                    : 'bg-[var(--sp-black)] text-[var(--sp-red)] border border-[var(--sp-line)]'
+                    ? 'bg-[var(--sp-red)] text-white shadow-[0_0_12px_rgba(255,40,70,0.55)]'
+                    : 'border border-[var(--sp-line)] bg-[#080607] text-[#ffb020]'
                 }`}
               >
                 {isFirst && <Trophy className="h-3 w-3" />}
@@ -48,22 +46,25 @@ export function TopThreePodium({
             </div>
 
             <div className="mt-5">
-              <h3 className="font-heading text-2xl tracking-wide group-hover:text-[var(--sp-red)]">
+              <h3
+                className="text-xl font-bold uppercase tracking-[0.06em] transition-colors group-hover:text-[var(--sp-red)]"
+                style={{ fontFamily: 'var(--font-heading)' }}
+              >
                 {row.teamName}
               </h3>
             </div>
 
-            <div className="mt-5 grid grid-cols-3 gap-2 border-t border-current/15 pt-4 text-xs">
+            <div className="mt-5 grid grid-cols-3 gap-2 border-t border-white/10 pt-4 text-xs">
               <div>
-                <p className="uppercase tracking-wider opacity-65">Booyah</p>
+                <p className="uppercase tracking-wider text-[var(--sp-muted)]">Booyah</p>
                 <p className="font-numeric mt-0.5 text-base font-bold">{row.booyahs}</p>
               </div>
               <div>
-                <p className="uppercase tracking-wider opacity-65">Kills</p>
+                <p className="uppercase tracking-wider text-[var(--sp-muted)]">Kills</p>
                 <p className="font-numeric mt-0.5 text-base font-bold">{row.kills}</p>
               </div>
               <div className="text-right">
-                <p className="uppercase tracking-wider opacity-65">Points</p>
+                <p className="uppercase tracking-wider text-[var(--sp-muted)]">Points</p>
                 <p className="font-numeric mt-0.5 text-xl font-bold text-[var(--sp-red)]">
                   {row.totalPoints}
                 </p>

@@ -113,17 +113,17 @@ export function HomeLiveContent() {
         </div>
       </section>
 
-      {/* 4. Leaderboard Preview with Flat Top-3 Podium (Off-White Contrast Section) */}
-      <section className="border-b border-[#d8d3d3] bg-[var(--sp-off-white)] py-20 text-[var(--sp-text-on-light)]">
+      {/* 4. Leaderboard Preview with Top-3 Podium (Dark Cyber-HUD Section) */}
+      <section className="border-b border-[var(--sp-line)] bg-[#0c0708] py-20 text-white">
         <div className="sp-container">
           <Scroll3DReveal>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <span className="sp-eyebrow">02 // Standings</span>
-                <h2 className="font-heading mt-2 text-4xl text-[#111111] md:text-5xl">
+                <span className="sp-eyebrow text-[#ffb020]">02 // Standings</span>
+                <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
                   Live Leaderboard
                 </h2>
-                <p className="mt-2 max-w-xl text-sm text-[#555050]">
+                <p className="mt-2 max-w-xl text-sm text-[var(--sp-muted)]">
                   12 placement points for Booyah, 1 point per elimination. Click any
                   squad row to inspect match-by-match splits.
                 </p>
@@ -139,7 +139,7 @@ export function HomeLiveContent() {
           </Scroll3DReveal>
 
           <Scroll3DReveal delay={0.08} rotateX={14} className="mt-10">
-            <TopThreePodium rows={leaderboard} light />
+            <TopThreePodium rows={leaderboard} />
           </Scroll3DReveal>
 
           <Scroll3DReveal delay={0.14} rotateX={10} className="mt-6">

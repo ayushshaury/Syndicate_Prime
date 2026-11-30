@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { Hero } from '@/components/Hero';
+import { ExplodeShowcase } from '@/components/ExplodeShowcase';
 import { HomeLiveContent } from '@/components/HomeLiveContent';
 import { HowToRegister } from '@/components/HowToRegister';
 import { FaqAccordion } from '@/components/FaqAccordion';
@@ -12,6 +13,9 @@ export default function HomePage() {
     <div>
       {/* 1. Cyber-Neon 3D Hero */}
       <Hero />
+
+      {/* 1b. Pinned 3D Armor Shard Explosion Showcase */}
+      <ExplodeShowcase />
 
       {/* 2-5. Live DB-backed Events, Leaderboard, Teams & Poll */}
       <div id="next-section">
@@ -49,24 +53,27 @@ export default function HomePage() {
       </section>
 
       {/* 8. Final CTA */}
-      <section className="bg-[var(--sp-red)] py-16 text-white">
+      <section className="bg-[#080607] py-16 text-white">
         <Scroll3DReveal rotateX={14}>
-          <div className="sp-container flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
-            <div>
-              <h2 className="font-display text-4xl md:text-5xl">
-                READY TO CLAIM YOUR SLOT?
-              </h2>
-              <p className="mt-2 text-sm font-medium text-white/90 md:text-base">
-                Registration for Syndicate Prime Showdown Season 1 is open now — 100% free to enter.
-              </p>
+          <div className="sp-container">
+            <div className="sp-hud-glass flex flex-col items-start justify-between gap-6 p-8 md:flex-row md:items-center md:p-12">
+              <div>
+                <span className="sp-eyebrow text-[#ffb020]">07 // Enter Now</span>
+                <h2 className="font-display mt-2 text-4xl text-[#f3dcdc] md:text-5xl">
+                  READY TO CLAIM YOUR SLOT?
+                </h2>
+                <p className="mt-2 text-sm font-medium text-[var(--sp-muted)] md:text-base">
+                  Registration for Syndicate Prime Showdown Season 1 is open now — 100% free to enter.
+                </p>
+              </div>
+              <Link
+                href="/events/syndicate-prime-showdown-s1/register"
+                className="sp-clay-pill shrink-0 px-7 py-4 text-xs font-bold uppercase tracking-[0.2em]"
+              >
+                Register Squad Now
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
-            <Link
-              href="/events/syndicate-prime-showdown-s1/register"
-              className="inline-flex items-center gap-2 bg-[#080808] px-7 py-4 text-xs font-bold uppercase tracking-[0.14em] text-white transition-transform hover:-translate-y-0.5"
-            >
-              Register Squad Now
-              <ArrowRight className="h-4 w-4" />
-            </Link>
           </div>
         </Scroll3DReveal>
       </section>

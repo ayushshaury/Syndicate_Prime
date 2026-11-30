@@ -15,14 +15,18 @@ export function EventCard({ event }: { event: TournamentEvent }) {
   });
 
   return (
-    <article className="sp-card group flex flex-col overflow-hidden">
-      <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-[var(--sp-line)] bg-[var(--sp-deep-black)]">
+    <article className="sp-card sp-bracket-tl group flex h-full flex-col overflow-hidden">
+      <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-[var(--sp-line)] bg-[#0c0708]">
         <Image
           src={event.bannerUrl || '/images/event-banner-1.jpg'}
           alt={event.title}
           fill
           sizes="(max-width: 768px) 100vw, 420px"
-          className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          className="object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080607]/85 via-transparent to-transparent"
         />
         <div className="absolute left-3 top-3">
           <StatusBadge status={event.status} />
@@ -30,12 +34,15 @@ export function EventCard({ event }: { event: TournamentEvent }) {
       </div>
 
       <div className="flex flex-1 flex-col p-5">
-        <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--sp-red)]">
+        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#ffb020]">
           {event.mode} · {event.prizePool}
         </p>
 
-        <h3 className="font-display mt-2 text-2xl leading-tight text-white">
-          <Link href={`/events/${event.slug}`} className="hover:text-[var(--sp-red)]">
+        <h3
+          className="mt-2 text-lg font-bold uppercase tracking-[0.06em] text-white md:text-xl"
+          style={{ fontFamily: 'var(--font-heading)' }}
+        >
+          <Link href={`/events/${event.slug}`} className="transition-colors hover:text-[var(--sp-red)]">
             {event.title}
           </Link>
         </h3>
@@ -52,15 +59,15 @@ export function EventCard({ event }: { event: TournamentEvent }) {
               <Calendar className="h-3.5 w-3.5 text-[var(--sp-red)]" />
               {dateStr}
             </span>
-            <span className="font-numeric inline-flex items-center gap-1.5 font-semibold text-white">
-              <Users className="h-3.5 w-3.5 text-[var(--sp-red)]" />
+            <span className="font-numeric inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+              <Users className="h-3.5 w-3.5 text-[#ffb020]" />
               {filled}/{event.slots} Slots
             </span>
           </div>
 
-          <div className="mt-2.5 h-1.5 w-full overflow-hidden bg-[var(--sp-soft-black)]">
+          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
             <div
-              className="h-full bg-[var(--sp-red)] transition-all duration-500"
+              className="h-full bg-gradient-to-r from-[var(--sp-red)] to-[#ffb020] transition-all duration-500"
               style={{ width: `${pct}%` }}
             />
           </div>

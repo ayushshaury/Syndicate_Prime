@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
+import { PageShell } from '@/components/PageShell';
+import { Scroll3DReveal } from '@/components/Scroll3D';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -34,60 +36,62 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="sp-container max-w-md py-20">
-      <div className="sp-card p-8">
-        <span className="sp-eyebrow">Join Syndicate Prime</span>
-        <h1 className="font-display mt-2 text-4xl text-white">Create Account</h1>
+    <PageShell>
+      <div className="sp-container max-w-md py-20">
+        <Scroll3DReveal>
+          <div className="sp-hud-glass p-8">
+            <span className="sp-eyebrow text-[#ffb020]">Join Syndicate Prime</span>
+            <h1 className="font-heading mt-2 text-3xl text-[#f3dcdc]">CREATE ACCOUNT</h1>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[var(--sp-muted)]">
-              Display Name / IGN
-            </label>
-            <input
-              required
-              minLength={2}
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              className="mt-1.5 w-full border border-[var(--sp-line)] bg-[var(--sp-black)] px-3.5 py-2.5 text-sm text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[var(--sp-muted)]">
-              Email
-            </label>
-            <input
-              required
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1.5 w-full border border-[var(--sp-line)] bg-[var(--sp-black)] px-3.5 py-2.5 text-sm text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[var(--sp-muted)]">
-              Password (min 8 chars)
-            </label>
-            <input
-              required
-              minLength={8}
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1.5 w-full border border-[var(--sp-line)] bg-[var(--sp-black)] px-3.5 py-2.5 text-sm text-white"
-            />
-          </div>
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#ffb020]">
+                  Display Name / IGN
+                </label>
+                <input
+                  required
+                  minLength={2}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="mt-1.5 w-full rounded border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 text-sm text-white focus:border-[var(--sp-red)]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#ffb020]">
+                  Email
+                </label>
+                <input
+                  required
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="mt-1.5 w-full rounded border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 text-sm text-white focus:border-[var(--sp-red)]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-[0.18em] text-[#ffb020]">
+                  Password (min 8 chars)
+                </label>
+                <input
+                  required
+                  minLength={8}
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="mt-1.5 w-full rounded border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 text-sm text-white focus:border-[var(--sp-red)]"
+                />
+              </div>
 
-          {error && <p className="text-xs text-[var(--sp-red)]">{error}</p>}
+              {error && <p className="text-xs text-[var(--sp-red)]">{error}</p>}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="sp-btn-primary w-full disabled:opacity-50"
-          >
-            {loading ? 'Creating Account...' : 'Create Account'}
-          </button>
-        </form>
+              <button
+                type="submit"
+                disabled={loading}
+                className="sp-btn-primary w-full disabled:opacity-50"
+              >
+                {loading ? 'Creating Account...' : 'Create Account'}
+              </button>
+            </form>
 
         <p className="mt-6 text-center text-xs text-[var(--sp-muted)]">
           Already have an account?{' '}
@@ -96,6 +100,8 @@ export default function SignupPage() {
           </Link>
         </p>
       </div>
+        </Scroll3DReveal>
     </div>
+    </PageShell>
   );
 }

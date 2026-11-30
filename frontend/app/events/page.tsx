@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { EventCard } from '@/components/EventCard';
+import { PageShell } from '@/components/PageShell';
+import { Scroll3DGrid, Scroll3DReveal, Tilt3DCard } from '@/components/Scroll3D';
 import { apiFetch } from '@/lib/api';
 import { SAMPLE_EVENTS } from '@/lib/sampleData';
 import { TournamentEvent } from '@/lib/types';
@@ -38,56 +40,62 @@ export default function EventsPage() {
   });
 
   return (
-    <div className="sp-container py-14">
-      <span className="sp-eyebrow">Tournaments</span>
-      <h1 className="font-display mt-2 text-5xl text-white md:text-6xl">
-        Syndicate Events
-      </h1>
-      <p className="mt-3 max-w-2xl text-sm text-[var(--sp-muted)]">
-        Free-to-enter Free Fire tournaments. Filter by status or search for an event below.
-      </p>
+    <PageShell>
+      <div className="sp-container py-14">
+        <Scroll3DReveal>
+          <span className="sp-eyebrow text-[#ffb020]">01 // Tournaments</span>
+          <h1 className="font-heading mt-2 text-4xl text-[#f3dcdc] md:text-6xl">
+            SYNDICATE <span className="text-[var(--sp-red)]">EVENTS</span>
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm text-[var(--sp-muted)]">
+            Free-to-enter Free Fire tournaments. Filter by status or search for an event below.
+          </p>
+        </Scroll3DReveal>
 
-      <div className="mt-8 flex flex-col gap-4 border-b border-[var(--sp-line)] pb-6 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap gap-2">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-                tab === t.id
-                  ? 'bg-[var(--sp-red)] text-white'
-                  : 'border border-[var(--sp-line)] bg-[var(--sp-panel)] text-[var(--sp-muted)] hover:text-white'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="mt-8 flex flex-col gap-4 border-b border-[var(--sp-line)] pb-6 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-wrap gap-2">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`cursor-pointer rounded-full px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] transition-all ${
+                  tab === t.id
+                    ? 'sp-clay-pill'
+                    : 'border border-[var(--sp-red)]/30 bg-white/[0.03] text-[var(--sp-muted)] hover:border-[var(--sp-red)] hover:text-white'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative w-full md:w-72">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sp-muted)]" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search events..."
+              className="w-full rounded-full border border-[var(--sp-red)]/30 bg-white/[0.04] py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-[var(--sp-muted)] focus:border-[var(--sp-red)]"
+            />
+          </div>
         </div>
 
-        <div className="relative w-full md:w-72">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sp-muted)]" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search events..."
-            className="w-full border border-[var(--sp-line)] bg-[var(--sp-panel)] py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-[var(--sp-muted)]"
-          />
-        </div>
+        {filtered.length === 0 ? (
+          <div className="sp-hud-glass mt-10 p-10 text-center text-sm text-[var(--sp-muted)]">
+            No events match your current filter.
+          </div>
+        ) : (
+          <Scroll3DGrid className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((ev) => (
+              <Tilt3DCard key={ev.id} className="h-full">
+                <EventCard event={ev} />
+              </Tilt3DCard>
+            ))}
+          </Scroll3DGrid>
+        )}
       </div>
-
-      {filtered.length === 0 ? (
-        <div className="sp-card mt-10 p-10 text-center text-sm text-[var(--sp-muted)]">
-          No events match your current filter.
-        </div>
-      ) : (
-        <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((ev) => (
-            <EventCard key={ev.id} event={ev} />
-          ))}
-        </div>
-      )}
-    </div>
+    </PageShell>
   );
 }

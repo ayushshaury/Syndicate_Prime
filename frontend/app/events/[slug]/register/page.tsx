@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Plus, Trash2, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { apiFetch } from '@/lib/api';
+import { PageShell } from '@/components/PageShell';
 
 interface PlayerField {
   ign: string;
@@ -76,64 +77,69 @@ export default function RegisterPage() {
 
   if (!loading && !user) {
     return (
-      <div className="sp-container max-w-xl py-20">
-        <div className="sp-card p-8 text-center">
-          <span className="sp-eyebrow">Authentication Required</span>
-          <h1 className="font-display mt-2 text-4xl text-white">
-            Sign In to Register
-          </h1>
-          <p className="mt-3 text-sm text-[var(--sp-muted)]">
-            A Syndicate Prime account is required so you can track approval status
-            and manage your squad roster.
-          </p>
-          <div className="mt-6 flex justify-center gap-3">
-            <Link href="/login" className="sp-btn-primary">
-              Sign In
-            </Link>
-            <Link href="/signup" className="sp-btn-secondary">
-              Create Account
-            </Link>
+      <PageShell>
+        <div className="sp-container max-w-xl py-20">
+          <div className="sp-hud-glass p-8 text-center">
+            <span className="sp-eyebrow text-[#ffb020]">Authentication Required</span>
+            <h1 className="font-heading mt-2 text-3xl text-[#f3dcdc]">
+              SIGN IN TO REGISTER
+            </h1>
+            <p className="mt-3 text-sm text-[var(--sp-muted)]">
+              A Syndicate Prime account is required so you can track approval status
+              and manage your squad roster.
+            </p>
+            <div className="mt-6 flex justify-center gap-3">
+              <Link href="/login" className="sp-btn-primary">
+                Sign In
+              </Link>
+              <Link href="/signup" className="sp-btn-secondary">
+                Create Account
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
+      </PageShell>
     );
   }
 
   if (success) {
     return (
-      <div className="sp-container max-w-xl py-20">
-        <div className="sp-card p-8 text-center">
-          <CheckCircle2 className="mx-auto h-12 w-12 text-[var(--sp-red)]" />
-          <h1 className="font-display mt-4 text-4xl text-white">
-            Registration Submitted
-          </h1>
-          <p className="mt-3 text-sm text-[var(--sp-muted)]">
-            Your squad has been submitted for admin review. You can track its
-            approval status in your account dashboard.
-          </p>
-          <div className="mt-6 flex justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => router.push('/account')}
-              className="sp-btn-primary"
-            >
-              My Registrations
-            </button>
-            <Link href="/events" className="sp-btn-secondary">
-              Back to Events
-            </Link>
+      <PageShell>
+        <div className="sp-container max-w-xl py-20">
+          <div className="sp-hud-glass p-8 text-center">
+            <CheckCircle2 className="mx-auto h-12 w-12 text-[var(--sp-red)]" />
+            <h1 className="font-heading mt-4 text-3xl text-[#f3dcdc]">
+              REGISTRATION SUBMITTED
+            </h1>
+            <p className="mt-3 text-sm text-[var(--sp-muted)]">
+              Your squad has been submitted for admin review. You can track its
+              approval status in your account dashboard.
+            </p>
+            <div className="mt-6 flex justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => router.push('/account')}
+                className="sp-btn-primary"
+              >
+                My Registrations
+              </button>
+              <Link href="/events" className="sp-btn-secondary">
+                Back to Events
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
+      </PageShell>
     );
   }
 
   return (
-    <div className="sp-container max-w-3xl py-14">
-      <span className="sp-eyebrow">Squad Registration</span>
-      <h1 className="font-display mt-2 text-4xl text-white md:text-5xl">
-        Register Your Squad
-      </h1>
+    <PageShell>
+      <div className="sp-container max-w-3xl py-14">
+        <span className="sp-eyebrow text-[#ffb020]">Squad Registration</span>
+        <h1 className="font-heading mt-2 text-3xl text-[#f3dcdc] md:text-5xl">
+          REGISTER YOUR <span className="text-[var(--sp-red)]">SQUAD</span>
+        </h1>
       <p className="mt-2 text-sm text-[var(--sp-muted)]">
         Event: <span className="text-white">{params.slug}</span> · Free to Enter
       </p>
@@ -279,5 +285,6 @@ export default function RegisterPage() {
         </button>
       </form>
     </div>
+    </PageShell>
   );
 }

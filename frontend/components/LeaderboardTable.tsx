@@ -61,19 +61,19 @@ export function LeaderboardTable({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter squad or tag..."
-              className="w-full border border-[var(--sp-line)] bg-[var(--sp-panel)] py-2 pl-9 pr-3 text-xs text-white placeholder:text-[var(--sp-muted)]"
+              className="w-full rounded-full border border-[var(--sp-red)]/30 bg-white/[0.04] py-2 pl-9 pr-4 text-xs text-white placeholder:text-[var(--sp-muted)] focus:border-[var(--sp-red)]"
             />
           </div>
-          <span className="text-[11px] uppercase tracking-widest text-[var(--sp-muted)]">
+          <span className="text-[11px] uppercase tracking-widest text-[#ffb020]">
             Click any row for match breakdown
           </span>
         </div>
       )}
 
-      <div className="overflow-x-auto border border-[var(--sp-line)] bg-[var(--sp-panel)]">
+      <div className="sp-card overflow-x-auto">
         <table className="w-full min-w-[600px] border-collapse text-left text-sm">
           <thead>
-            <tr className="border-b border-[var(--sp-line)] bg-[var(--sp-deep-black)] text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--sp-muted)]">
+            <tr className="border-b border-white/10 bg-[#080607]/70 text-[11px] font-bold uppercase tracking-[0.18em] text-[#ffb020]">
               <th className="w-16 px-4 py-3.5">Rank</th>
               <th className="px-4 py-3.5">Squad</th>
               {!compact && <th className="px-4 py-3.5 text-right">Matches</th>}
