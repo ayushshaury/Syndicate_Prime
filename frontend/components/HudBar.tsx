@@ -1,0 +1,177 @@
+'use client';
+
+import React, { forwardRef, useEffect, useState } from 'react';
+import { ArrowDown } from 'lucide-react';
+import { HERO_CONFIG } from '@/lib/heroConfig';
+
+function CountUpNumber({ target }: { target: number }) {
+  const [val, setVal] = useState(0);
+
+  useEffect(() => {
+    let frame = 0;
+    const totalFrames = 42;
+    const timer = setInterval(() => {
+      frame += 1;
+      const progress = Math.min(frame / totalFrames, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setVal(Math.round(eased * target));
+      if (frame >= totalFrames) clearInterval(timer);
+    }, 24);
+    return () => clearInterval(timer);
+  }, [target]);
+
+  return <>{val}</>;
+}
+
+export const HudBar = forwardRef<HTMLDivElement, { onScrollNext?: () => void }>(
+  function HudBar({ onScrollNext }, ref) {
+    const [statPlayers, statEvents] = HERO_CONFIG.hud.stats;
+    const { community } = HERO_CONFIG.hud;
+
+    return (
+      <div
+        ref={ref}
+        className="relative z-30 mx-auto w-full max-w-[1440px] px-4 pb-5 md:px-10 lg:pl-20 lg:pr-10"
+      >
+        <div className="sp-hud-glass relative px-5 py-4 md:px-7 md:py-5">
+          {/* Small HUD corner brackets */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-2 top-2 h-2.5 w-2.5 border-l border-t border-[var(--sp-red)]"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-2 top-2 h-2.5 w-2.5 border-r border-t border-[var(--sp-red)]"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-2 left-2 h-2.5 w-2.5 border-b border-l border-[var(--sp-red)]"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-2 right-2 h-2.5 w-2.5 border-b border-r border-[var(--sp-red)]"
+          />
+
+          <div className="grid grid-cols-1 items-center gap-5 md:grid-cols-2 lg:flex lg:justify-between lg:gap-6">
+            {/* 1. Radar / Globe Icon with Rotating Red Rings */}
+            <div className="flex items-center gap-4">
+              <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
+                <span className="sp-spin-slow absolute inset-0 rounded-full border border-dashed border-[var(--sp-red)]/70" />
+                <span className="sp-spin-slow-reverse absolute inset-1.5 rounded-full border border-[var(--sp-amber)]/45" />
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-6 w-6 text-[var(--sp-red)] drop-shadow-[0_0_8px_rgba(255,40,70,0.85)]"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <ellipse cx="12" cy="12" rx="4" ry="9" />
+                  <path d="M3 12h18" />
+                </svg>
+              </div>
+
+              {/* 2. ACTIVE PLAYERS */}
+              <div>
+                <p
+                  className="text-[10px] font-bold uppercase tracking-[0.26em] text-white/70"
+                  style={{ fontFamily: 'var(--font-body)' }}
+                >
+                  {statPlayers.label}
+                </p>
+                <div className="mt-0.5 flex items-baseline gap-2">
+                  <span
+                    className="text-2xl font-extrabold text-[var(--sp-red)] drop-shadow-[0_0_12px_rgba(255,40,70,0.65)] md:text-3xl"
+                    style={{ fontFamily: 'var(--font-heading)' }}
+                  >
+                    {statPlayers.prefix}
+                    <CountUpNumber target={statPlayers.value} />
+                  </span>
+                  <span
+                    className="text-xs font-bold uppercase tracking-[0.2em] text-white"
+                    style={{ fontFamily: 'var(--font-heading)' }}
+                  >
+                    {statPlayers.unit}
+                  </span>
+                </div>
+                <p className="mt-0.5 max-w-[200px] text-[11px] leading-snug text-[var(--sp-muted)]">
+                  {statPlayers.description}
+                </p>
+              </div>
+            </div>
+
+            <div className="hidden h-12 w-[1px] bg-white/10 lg:block" />
+
+            {/* 3. EVENTS LIVE */}
+            <div>
+              <p
+                className="text-[10px] font-bold uppercase tracking-[0.26em] text-white/70"
+                style={{ fontFamily: 'var(--font-body)' }}
+              >
+                {statEvents.label}
+              </p>
+              <div className="mt-0.5 flex items-baseline gap-2">
+                <span
+                  className="text-2xl font-extrabold text-[var(--sp-red)] drop-shadow-[0_0_12px_rgba(255,40,70,0.65)] md:text-3xl"
+                  style={{ fontFamily: 'var(--font-heading)' }}
+                >
+                  {statEvents.prefix}
+                  <CountUpNumber target={statEvents.value} />
+                </span>
+              </div>
+              <p className="mt-0.5 max-w-[210px] text-[11px] leading-snug text-[var(--sp-muted)]">
+                {statEvents.description}
+              </p>
+            </div>
+
+            <div className="hidden h-12 w-[1px] bg-white/10 lg:block" />
+
+            {/* 4. GLOBAL COMMUNITY + Overlapping Avatar Cluster */}
+            <div className="flex items-center gap-4">
+              <div className="flex -space-x-2.5">
+                {community.avatars.map((tag, i) => (
+                  <span
+                    key={tag}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#080607] bg-gradient-to-br from-[#2a1216] to-[#12090b] text-[10px] font-bold text-white shadow-[0_0_10px_rgba(255,40,70,0.35)] ring-1 ring-[var(--sp-red)]/55"
+                    style={{
+                      fontFamily: 'var(--font-heading)',
+                      zIndex: 10 - i,
+                    }}
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+              <div>
+                <p
+                  className="text-[10px] font-bold uppercase tracking-[0.26em] text-[var(--sp-amber)]"
+                  style={{ fontFamily: 'var(--font-body)' }}
+                >
+                  {community.label}
+                </p>
+                <p className="mt-1 max-w-[210px] text-[11px] leading-snug text-[var(--sp-muted)]">
+                  {community.description}
+                </p>
+              </div>
+            </div>
+
+            {/* 5. Far Right: Circular Glowing Arrow Button with Animated Ring */}
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={onScrollNext}
+                aria-label="Scroll to next section"
+                className="group relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-full"
+              >
+                <span className="sp-spin-slow absolute inset-0 rounded-full border border-dashed border-[var(--sp-red)]/80" />
+                <span className="sp-clay-pill flex h-9 w-9 items-center justify-center rounded-full">
+                  <ArrowDown className="h-4 w-4 transition-transform group-hover:translate-y-0.5" />
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+);

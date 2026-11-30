@@ -19,7 +19,7 @@ export function Navbar() {
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  if (pathname?.startsWith('/admin') && pathname !== '/admin/login') {
+  if (pathname === '/' || (pathname?.startsWith('/admin') && pathname !== '/admin/login')) {
     return null;
   }
 

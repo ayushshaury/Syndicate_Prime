@@ -15,6 +15,7 @@ import {
   SAMPLE_TEAMS,
 } from '@/lib/sampleData';
 import { LeaderboardRow, Poll, Team, TournamentEvent } from '@/lib/types';
+import { Scroll3DGrid, Scroll3DReveal, Tilt3DCard } from '@/components/Scroll3D';
 
 export function HomeLiveContent() {
   const [events, setEvents] = useState<TournamentEvent[]>(SAMPLE_EVENTS.slice(0, 3));
@@ -87,57 +88,63 @@ export function HomeLiveContent() {
       {/* 3. Featured Events (Dark) */}
       <section className="border-b border-[var(--sp-line)] bg-[var(--sp-black)] py-20">
         <div className="sp-container">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <span className="sp-eyebrow">01 // Tournaments</span>
-              <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
-                Featured Events
-              </h2>
+          <Scroll3DReveal>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <span className="sp-eyebrow">01 // Tournaments</span>
+                <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
+                  Featured Events
+                </h2>
+              </div>
+              <Link href="/events" className="sp-btn-secondary !py-2.5 !px-4 !text-xs">
+                All Events
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
-            <Link href="/events" className="sp-btn-secondary !py-2.5 !px-4 !text-xs">
-              All Events
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+          </Scroll3DReveal>
 
-          <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <Scroll3DGrid className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {events.map((ev) => (
-              <EventCard key={ev.id} event={ev} />
+              <Tilt3DCard key={ev.id} className="h-full">
+                <EventCard event={ev} />
+              </Tilt3DCard>
             ))}
-          </div>
+          </Scroll3DGrid>
         </div>
       </section>
 
       {/* 4. Leaderboard Preview with Flat Top-3 Podium (Off-White Contrast Section) */}
       <section className="border-b border-[#d8d3d3] bg-[var(--sp-off-white)] py-20 text-[var(--sp-text-on-light)]">
         <div className="sp-container">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <span className="sp-eyebrow">02 // Standings</span>
-              <h2 className="font-heading mt-2 text-4xl text-[#111111] md:text-5xl">
-                Live Leaderboard
-              </h2>
-              <p className="mt-2 max-w-xl text-sm text-[#555050]">
-                12 placement points for Booyah, 1 point per elimination. Click any
-                squad row to inspect match-by-match splits.
-              </p>
+          <Scroll3DReveal>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <span className="sp-eyebrow">02 // Standings</span>
+                <h2 className="font-heading mt-2 text-4xl text-[#111111] md:text-5xl">
+                  Live Leaderboard
+                </h2>
+                <p className="mt-2 max-w-xl text-sm text-[#555050]">
+                  12 placement points for Booyah, 1 point per elimination. Click any
+                  squad row to inspect match-by-match splits.
+                </p>
+              </div>
+              <Link
+                href="/leaderboard"
+                className="sp-btn-primary !py-2.5 !px-5 !text-xs"
+              >
+                Full Scoreboard
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
-            <Link
-              href="/leaderboard"
-              className="sp-btn-primary !py-2.5 !px-5 !text-xs"
-            >
-              Full Scoreboard
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+          </Scroll3DReveal>
 
-          <div className="mt-10">
+          <Scroll3DReveal delay={0.08} rotateX={14} className="mt-10">
             <TopThreePodium rows={leaderboard} light />
-          </div>
+          </Scroll3DReveal>
 
-          <div className="mt-6">
+          <Scroll3DReveal delay={0.14} rotateX={10} className="mt-6">
             <LeaderboardTable rows={leaderboard} compact />
-          </div>
+          </Scroll3DReveal>
         </div>
       </section>
 
@@ -145,41 +152,46 @@ export function HomeLiveContent() {
       <section className="border-b border-[var(--sp-line)] bg-[var(--sp-deep-black)] py-20">
         <div className="sp-container grid gap-12 lg:grid-cols-12">
           <div className="lg:col-span-7">
-            <span className="sp-eyebrow">03 // Verified Squads</span>
-            <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
-              Approved Teams
-            </h2>
-            <div className="mt-8 grid gap-4 sm:grid-cols-2">
+            <Scroll3DReveal>
+              <span className="sp-eyebrow">03 // Verified Squads</span>
+              <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
+                Approved Teams
+              </h2>
+            </Scroll3DReveal>
+            <Scroll3DGrid className="mt-8 grid gap-4 sm:grid-cols-2">
               {teams.map((team) => (
-                <Link
-                  key={team.id}
-                  href={`/teams/${team.slug}`}
-                  className="sp-card flex items-center justify-between p-4"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="inline-flex h-10 w-12 items-center justify-center border border-[var(--sp-line)] bg-[var(--sp-black)] font-numeric text-sm font-bold text-[var(--sp-red)]">
-                      {team.tag}
-                    </span>
-                    <div>
-                      <p className="font-semibold text-white">{team.name}</p>
-                      <p className="text-xs text-[var(--sp-muted)]">{team.region}</p>
+                <Tilt3DCard key={team.id}>
+                  <Link
+                    href={`/teams/${team.slug}`}
+                    className="sp-card flex items-center justify-between p-4"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex h-10 w-12 items-center justify-center border border-[var(--sp-line)] bg-[var(--sp-black)] font-numeric text-sm font-bold text-[var(--sp-red)]">
+                        {team.tag}
+                      </span>
+                      <div>
+                        <p className="font-semibold text-white">{team.name}</p>
+                        <p className="text-xs text-[var(--sp-muted)]">{team.region}</p>
+                      </div>
                     </div>
-                  </div>
-                  <ArrowRight className="h-4 w-4 text-[var(--sp-muted)]" />
-                </Link>
+                    <ArrowRight className="h-4 w-4 text-[var(--sp-muted)]" />
+                  </Link>
+                </Tilt3DCard>
               ))}
-            </div>
+            </Scroll3DGrid>
           </div>
 
-          <div className="lg:col-span-5">
+          <Scroll3DReveal delay={0.1} rotateY={-10} rotateX={12} className="lg:col-span-5">
             <span className="sp-eyebrow">04 // Community Voice</span>
             <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
               Active Poll
             </h2>
             <div className="mt-8">
-              <PollCard poll={poll} />
+              <Tilt3DCard>
+                <PollCard poll={poll} />
+              </Tilt3DCard>
             </div>
-          </div>
+          </Scroll3DReveal>
         </div>
       </section>
     </>

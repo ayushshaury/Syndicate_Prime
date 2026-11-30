@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Anton, Manrope, Oswald, Space_Grotesk } from 'next/font/google';
+import { Anton, Orbitron, Rajdhani } from 'next/font/google';
 import '@/styles/theme.css';
 import { AuthProvider } from '@/components/AuthProvider';
 import { Navbar } from '@/components/Navbar';
@@ -11,19 +11,16 @@ const anton = Anton({
   variable: '--font-anton',
 });
 
-const oswald = Oswald({
+const orbitron = Orbitron({
+  weight: ['500', '700', '800', '900'],
   subsets: ['latin'],
-  variable: '--font-oswald',
+  variable: '--font-orbitron',
 });
 
-const manrope = Manrope({
+const rajdhani = Rajdhani({
+  weight: ['400', '500', '600', '700'],
   subsets: ['latin'],
-  variable: '--font-manrope',
-});
-
-const spaceGrotesk = Space_Grotesk({
-  subsets: ['latin'],
-  variable: '--font-space-grotesk',
+  variable: '--font-rajdhani',
 });
 
 export const metadata: Metadata = {
@@ -40,7 +37,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${anton.variable} ${oswald.variable} ${manrope.variable} ${spaceGrotesk.variable}`}
+      className={`${anton.variable} ${orbitron.variable} ${rajdhani.variable}`}
     >
       <body className="flex min-h-screen flex-col bg-[var(--sp-black)] text-white antialiased">
         <AuthProvider>
