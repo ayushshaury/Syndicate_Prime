@@ -312,7 +312,7 @@ class PaddleOcrWorkerPool {
   constructor() {
     this.workers = [];
     this.maxWorkers =
-      os.totalmem() < 2 * 1024 ** 3
+      process.env.RENDER === 'true' || os.totalmem() < 2 * 1024 ** 3
         ? 1
         : Math.min(4, Math.max(2, Math.floor(os.cpus().length / 4)));
   }

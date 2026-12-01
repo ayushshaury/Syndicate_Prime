@@ -137,9 +137,22 @@ def create_ocr_engine(lang: str = "en") -> Any:
     if RapidOCR is not None:
         with contextlib.redirect_stdout(sys.stderr):
             try:
+                if _is_low_ram_container():
+                    return RapidOCR(
+                        det_use_cuda=False,
+                        rec_use_cuda=False,
+                        cls_use_cuda=False,
+                        use_cls=False,
+                        det_limit_side_len=640,
+                        intra_op_num_threads=1,
+                        inter_op_num_threads=1,
+                    )
                 return RapidOCR(use_cls=False)
             except TypeError:
-                return RapidOCR()
+                try:
+                    return RapidOCR(use_cls=False)
+                except TypeError:
+                    return RapidOCR()
     if _is_low_ram_container():
         raise RuntimeError(
             "rapidocr-onnxruntime is required in low-RAM containers; refusing to load heavy PaddleOCR."
