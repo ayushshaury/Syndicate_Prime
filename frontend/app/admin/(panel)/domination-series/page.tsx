@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  FileSpreadsheet,
   Flame,
   Layers,
   Lock,
@@ -73,15 +74,6 @@ type HubTab =
   | 'config'
   | 'polls';
 
-const TABS: Array<{ id: HubTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'teams', label: '1. Teams & Excel Vault', icon: Users },
-  { id: 'pools', label: '2. Pools Manager', icon: Layers },
-  { id: 'screenshots', label: '3. Match Screenshots (OCR)', icon: Crosshair },
-  { id: 'leaderboard', label: '4. Live Leaderboard', icon: Trophy },
-  { id: 'config', label: '5. Public Event Config', icon: Settings },
-  { id: 'polls', label: '6. Event Polls', icon: Vote },
-];
-
 export default function DominationSeriesAdminPage() {
   const [workspace, setWorkspace] = useState<WorkspaceResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -89,7 +81,8 @@ export default function DominationSeriesAdminPage() {
   const [statusFeedback, setStatusFeedback] = useState('');
   const [busyAction, setBusyAction] = useState(false);
 
-  // Teams Vault filter state
+  // Teams Vault state
+  const [showImporter, setShowImporter] = useState(false);
   const [teamFilter, setTeamFilter] = useState<'all' | 'draft' | 'published'>('all');
   const [teamSearch, setTeamSearch] = useState('');
 
@@ -97,7 +90,7 @@ export default function DominationSeriesAdminPage() {
   const [lbScope, setLbScope] = useState<'overall' | 'day1' | 'day2'>('overall');
   const [lbPoolFilter, setLbPoolFilter] = useState<string>('all');
 
-  // Event Config form state
+  // Event Config state
   const [cfgTitle, setCfgTitle] = useState('');
   const [cfgSubtitle, setCfgSubtitle] = useState('');
   const [cfgStatus, setCfgStatus] = useState<TournamentEvent['status']>('registration_open');
@@ -109,7 +102,7 @@ export default function DominationSeriesAdminPage() {
   const [cfgKillPoints, setCfgKillPoints] = useState(2);
   const [cfgRules, setCfgRules] = useState('');
 
-  // Quick Poll creation state
+  // Poll creation state
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptionsText, setPollOptionsText] = useState('');
 
@@ -119,6 +112,9 @@ export default function DominationSeriesAdminPage() {
         '/admin/events/by-slug/domination-series-extreme-rules/workspace'
       );
       setWorkspace(data);
+      if ((data.teams || []).length === 0) {
+        setShowImporter(true);
+      }
       const ev = data.event;
       setCfgTitle(ev.title || '');
       setCfgSubtitle(ev.subtitle || '');
@@ -175,8 +171,8 @@ export default function DominationSeriesAdminPage() {
       await loadWorkspace();
       setStatusFeedback(
         isPublished
-          ? 'All event team cards are now LIVE on public /teams and Domination Series.'
-          : 'All event team cards moved back to Private Admin Draft.'
+          ? 'All squad cards published live to public /teams and event hub.'
+          : 'All squad cards moved back to Private Admin Draft.'
       );
     } finally {
       setBusyAction(false);
@@ -195,7 +191,7 @@ export default function DominationSeriesAdminPage() {
       });
       await loadWorkspace();
       setStatusFeedback(
-        next ? 'Pools are now LIVE on the public site.' : 'Pools hidden from public view.'
+        next ? 'Qualifier pools published to the public hub.' : 'Pools hidden from public view.'
       );
     } finally {
       setBusyAction(false);
@@ -275,7 +271,7 @@ export default function DominationSeriesAdminPage() {
       setPollQuestion('');
       setPollOptionsText('');
       await loadWorkspace();
-      setStatusFeedback('Created new event poll.');
+      setStatusFeedback('Launched new event poll.');
     } finally {
       setBusyAction(false);
     }
@@ -290,7 +286,7 @@ export default function DominationSeriesAdminPage() {
         body: JSON.stringify({
           eventId: event.id,
           type: 'prediction',
-          question: `Domination Series: Which squad takes #1 Champion?`,
+          question: 'Domination Series: Which squad takes #1 Champion?',
           endsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
           resultVisibility: 'live',
           pinned: true,
@@ -317,7 +313,6 @@ export default function DominationSeriesAdminPage() {
     }
   };
 
-  // Filtered Leaderboard Rows by scope + optional pool
   const currentLbRows = useMemo(() => {
     const base =
       lbScope === 'day1'
@@ -334,6 +329,15 @@ export default function DominationSeriesAdminPage() {
       .map((r, i) => ({ ...r, rank: i + 1 }));
   }, [workspace, lbScope, lbPoolFilter, teams]);
 
+  const tabItems = [
+    { id: 'teams' as HubTab, label: 'Teams & Excel', count: teams.length, icon: Users },
+    { id: 'pools' as HubTab, label: 'Pools', count: pools.length, icon: Layers },
+    { id: 'screenshots' as HubTab, label: 'Match OCR', count: workspace?.matches.length ?? 0, icon: Crosshair },
+    { id: 'leaderboard' as HubTab, label: 'Leaderboard', count: currentLbRows.length, icon: Trophy },
+    { id: 'config' as HubTab, label: 'Settings & Rules', icon: Settings },
+    { id: 'polls' as HubTab, label: 'Polls', count: workspace?.polls.length ?? 0, icon: Vote },
+  ];
+
   if (loading) {
     return (
       <div className="sp-hud-glass p-10 text-center text-sm text-[var(--sp-muted)]">
@@ -343,155 +347,156 @@ export default function DominationSeriesAdminPage() {
   }
 
   return (
-    <div className="space-y-7">
-      {/* Top Flagship Event Control Header */}
-      <div className="sp-hud-glass p-6 md:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="space-y-6">
+      {/* Structured Event Header + Publication Gates */}
+      <div className="sp-hud-glass p-5 md:p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               {event && <StatusBadge status={event.status} />}
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ffb020]/50 bg-[#ffb020]/10 px-3 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[#ffb020]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#ffb020]/45 bg-[#ffb020]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#ffb020]">
                 <Flame className="h-3 w-3" />
-                EVENT CONTROL CENTER
+                Friday Qualifiers · Sunday Finale
               </span>
             </div>
-            <h1 className="font-heading mt-3 text-2xl text-[#f3dcdc] md:text-4xl">
+            <h1 className="font-heading mt-2 text-2xl text-[#f3dcdc] md:text-3xl">
               DOMINATION SERIES:{' '}
               <span className="text-[var(--sp-red)]">EXTREME RULES EDITION</span>
             </h1>
-            <p className="mt-1.5 text-xs text-[var(--sp-muted)] md:text-sm">
-              Private team vault, Google Form Excel extractor, randomize/manual pools, PaddleOCR
-              match scoreboard extraction, live leaderboard, and public hub controls.
-            </p>
           </div>
 
-          <Link
-            href="/events/domination-series-extreme-rules"
-            target="_blank"
-            className="sp-clay-outline rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em]"
-          >
-            Open Live Public Page
-            <ExternalLink className="h-3.5 w-3.5 text-[#ffb020]" />
-          </Link>
-        </div>
-
-        {/* Live Public Gate Toggles & KPIs */}
-        <div className="mt-6 grid gap-3 border-t border-white/10 pt-5 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-lg border border-white/10 bg-[#080607]/85 p-3.5">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#ffb020]">
-              Registered Squads
-            </p>
-            <p className="font-numeric mt-1 text-2xl font-bold text-white">
-              {teams.length}{' '}
-              <span className="text-xs font-normal text-[var(--sp-muted)]">
-                ({publishedCount} Public · {draftCount} Draft)
-              </span>
-            </p>
-          </div>
-
-          <div className="rounded-lg border border-white/10 bg-[#080607]/85 p-3.5">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#ffb020]">
-              Pools &amp; Matches
-            </p>
-            <p className="font-numeric mt-1 text-2xl font-bold text-white">
-              {pools.length} Pools · {workspace?.matches.length ?? 0} Matches
-            </p>
-          </div>
-
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#080607]/85 p-3.5">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#ffb020]">
-                Public Teams
-              </p>
-              <p className="mt-0.5 text-xs font-bold text-white">
-                {publishedCount > 0 ? 'VISIBLE LIVE' : 'PRIVATE DRAFT'}
-              </p>
-            </div>
+          {/* Right Visibility Controls */}
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={busyAction || teams.length === 0}
               onClick={() => toggleAllTeamsPublish(publishedCount === 0)}
-              className="sp-clay-pill cursor-pointer px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider disabled:opacity-40"
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider transition-colors disabled:opacity-40 ${
+                publishedCount > 0
+                  ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'border-white/15 bg-[#080607]/85 text-[#ffb020] hover:border-[var(--sp-red)]'
+              }`}
             >
-              {publishedCount > 0 ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-              {publishedCount > 0 ? 'Hide All' : 'Publish All'}
+              {publishedCount > 0 ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+              {publishedCount > 0 ? `Teams Live (${publishedCount})` : 'Publish All Teams'}
             </button>
-          </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#080607]/85 p-3.5">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#ffb020]">
-                Public Pools
-              </p>
-              <p className="mt-0.5 text-xs font-bold text-white">
-                {event?.poolsPublished ? 'VISIBLE LIVE' : 'HIDDEN'}
-              </p>
-            </div>
             <button
               type="button"
               disabled={busyAction}
               onClick={togglePoolsPublish}
-              className="sp-btn-secondary !rounded-full !px-3 !py-1.5 !text-[10px] disabled:opacity-40"
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider transition-colors disabled:opacity-40 ${
+                event?.poolsPublished
+                  ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'border-white/15 bg-[#080607]/85 text-[#ffb020] hover:border-[var(--sp-red)]'
+              }`}
             >
-              {event?.poolsPublished ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-              {event?.poolsPublished ? 'Hide' : 'Publish'}
+              {event?.poolsPublished ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+              {event?.poolsPublished ? 'Pools Live' : 'Publish Pools'}
             </button>
+
+            <Link
+              href="/events/domination-series-extreme-rules"
+              target="_blank"
+              className="sp-clay-outline rounded-lg px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider"
+            >
+              Public Hub
+              <ExternalLink className="h-3.5 w-3.5 text-[#ffb020]" />
+            </Link>
+          </div>
+        </div>
+
+        {/* 4 Clean Compact Summary Metrics */}
+        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-white/10 pt-4 lg:grid-cols-4">
+          <div className="rounded-lg border border-white/10 bg-[#080607]/70 px-4 py-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+              Registered Squads
+            </p>
+            <p className="font-numeric mt-1 text-xl font-bold text-white">
+              {teams.length}{' '}
+              <span className="text-xs font-normal text-[var(--sp-muted)]">/ {event?.slots || 48}</span>
+            </p>
+          </div>
+          <div className="rounded-lg border border-white/10 bg-[#080607]/70 px-4 py-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+              Team Visibility
+            </p>
+            <p className="font-numeric mt-1 text-xl font-bold text-white">
+              {publishedCount}{' '}
+              <span className="text-xs font-normal text-[#ffb020]">Live · {draftCount} Draft</span>
+            </p>
+          </div>
+          <div className="rounded-lg border border-white/10 bg-[#080607]/70 px-4 py-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+              Qualifier Pools
+            </p>
+            <p className="font-numeric mt-1 text-xl font-bold text-white">
+              {pools.length}{' '}
+              <span className="text-xs font-normal text-[var(--sp-muted)]">
+                ({event?.poolsPublished ? 'Published' : 'Private'})
+              </span>
+            </p>
+          </div>
+          <div className="rounded-lg border border-white/10 bg-[#080607]/70 px-4 py-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+              Matches &amp; Scoring
+            </p>
+            <p className="font-numeric mt-1 text-xl font-bold text-white">
+              {workspace?.matches.length ?? 0}{' '}
+              <span className="text-xs font-normal text-[var(--sp-muted)]">
+                ({event?.scoringConfig?.killPoints ?? 2} pts/kill)
+              </span>
+            </p>
           </div>
         </div>
       </div>
 
       {statusFeedback && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-500/45 bg-emerald-500/10 px-4 py-3 text-xs font-semibold text-emerald-300">
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-500/45 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-300">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{statusFeedback}</span>
         </div>
       )}
 
-      {/* Section Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-white/10 pb-4">
-        {TABS.map((t) => {
-          const Icon = t.icon;
-          const active = activeTab === t.id;
+      {/* Docked Horizontal Underline Navigation */}
+      <nav aria-label="Domination Series sections" className="flex gap-1 overflow-x-auto border-b border-white/10">
+        {tabItems.map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
           return (
             <button
-              key={t.id}
+              key={tab.id}
               type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.16em] transition-all ${
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold uppercase tracking-wider transition-colors ${
                 active
-                  ? 'sp-clay-pill text-white'
-                  : 'border border-white/15 bg-white/[0.03] text-[var(--sp-muted)] hover:border-[var(--sp-red)] hover:text-white'
+                  ? 'border-[var(--sp-red)] bg-white/[0.04] text-white'
+                  : 'border-transparent text-[var(--sp-muted)] hover:text-white'
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
-              {t.label}
+              <Icon className={`h-3.5 w-3.5 ${active ? 'text-[var(--sp-red)]' : ''}`} />
+              <span>{tab.label}</span>
+              {typeof tab.count === 'number' && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 font-numeric text-[10px] ${
+                    active ? 'bg-[var(--sp-red)]/20 text-white' : 'bg-white/[0.06] text-[var(--sp-muted)]'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
             </button>
           );
         })}
-      </div>
+      </nav>
 
-      {/* TAB 1: TEAMS & EXCEL IMPORT */}
+      {/* TAB 1: TEAMS VAULT & EXCEL EXTRACTOR */}
       {activeTab === 'teams' && event && (
-        <div className="space-y-8">
-          <AdminExcelExtractor
-            fixedEventId={event.id}
-            fixedEventTitle={event.title}
-            onCommitted={loadWorkspace}
-          />
-
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
-              <div>
-                <h2 className="font-heading flex items-center gap-2 text-2xl text-white">
-                  <Lock className="h-5 w-5 text-[#ffb020]" />
-                  EVENT TEAM CARDS ({teams.length})
-                </h2>
-                <p className="text-xs text-[var(--sp-muted)]">
-                  No live user can see teams marked Admin Draft. Publish when verified.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
+        <div className="space-y-5">
+          {/* Organized Toolbar */}
+          <div className="flex flex-col gap-3 rounded-lg border border-white/10 bg-[#0d080a]/90 p-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg border border-white/10 bg-[#080607] p-0.5">
                 {(
                   [
                     { id: 'all', label: `All (${teams.length})` },
@@ -503,45 +508,100 @@ export default function DominationSeriesAdminPage() {
                     key={f.id}
                     type="button"
                     onClick={() => setTeamFilter(f.id)}
-                    className={`cursor-pointer rounded-full px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider ${
+                    className={`cursor-pointer rounded-md px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-colors ${
                       teamFilter === f.id
-                        ? 'sp-clay-pill text-white'
-                        : 'border border-white/15 bg-white/[0.03] text-[var(--sp-muted)]'
+                        ? 'bg-[var(--sp-red)] text-white'
+                        : 'text-[var(--sp-muted)] hover:text-white'
                     }`}
                   >
                     {f.label}
                   </button>
                 ))}
+              </div>
 
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--sp-muted)]" />
-                  <input
-                    value={teamSearch}
-                    onChange={(e) => setTeamSearch(e.target.value)}
-                    placeholder="Search squad, leader or UID..."
-                    className="rounded-full border border-white/15 bg-[#080607]/85 py-1.5 pl-8 pr-3 text-xs text-white"
-                  />
-                </div>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--sp-muted)]" />
+                <input
+                  value={teamSearch}
+                  onChange={(e) => setTeamSearch(e.target.value)}
+                  placeholder="Search team, leader or UID..."
+                  className="h-9 w-56 rounded-lg border border-white/15 bg-[#080607] pl-8 pr-3 text-xs text-white placeholder:text-[var(--sp-muted)]"
+                />
               </div>
             </div>
 
-            {filteredTeams.length === 0 ? (
-              <div className="sp-card p-8 text-center text-sm text-[var(--sp-muted)]">
-                No team cards found. Upload your Google Form Excel sheet above to create private Team Cards.
-              </div>
-            ) : (
-              <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-                {filteredTeams.map((team) => (
-                  <AdminTeamCard
-                    key={team.id}
-                    team={team}
-                    eventId={event.id}
-                    onUpdated={loadWorkspace}
-                  />
-                ))}
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowImporter((s) => !s)}
+                className={
+                  showImporter
+                    ? 'sp-btn-secondary !rounded-lg !px-3.5 !py-2 !text-[11px]'
+                    : 'sp-clay-pill cursor-pointer px-4 py-2 text-[11px] font-bold uppercase tracking-wider'
+                }
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+                {showImporter ? 'Hide Excel Importer' : 'Import / Update Excel'}
+              </button>
+
+              {draftCount > 0 && (
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={() => toggleAllTeamsPublish(true)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-emerald-300 hover:bg-emerald-500/25"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Publish All ({teams.length})
+                </button>
+              )}
+
+              {publishedCount > 0 && (
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={() => toggleAllTeamsPublish(false)}
+                  className="sp-btn-secondary !rounded-lg !px-3.5 !py-2 !text-[11px]"
+                >
+                  <EyeOff className="h-3.5 w-3.5" />
+                  Set All Private
+                </button>
+              )}
+            </div>
           </div>
+
+          {showImporter && (
+            <AdminExcelExtractor
+              fixedEventId={event.id}
+              fixedEventTitle={event.title}
+              onCommitted={() => {
+                loadWorkspace();
+                setShowImporter(false);
+              }}
+            />
+          )}
+
+          {filteredTeams.length === 0 ? (
+            <div className="sp-card !transform-none p-10 text-center">
+              <Lock className="mx-auto h-6 w-6 text-[#ffb020]" />
+              <p className="mt-2 text-sm font-semibold text-white">No team cards found</p>
+              <p className="mt-1 text-xs text-[var(--sp-muted)]">
+                Upload a Google Form Excel sheet above to create private Team Cards. Live users cannot
+                see Draft teams until published.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {filteredTeams.map((team) => (
+                <AdminTeamCard
+                  key={team.id}
+                  team={team}
+                  eventId={event.id}
+                  onUpdated={loadWorkspace}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -555,19 +615,19 @@ export default function DominationSeriesAdminPage() {
         />
       )}
 
-      {/* TAB 3: MATCH SCREENSHOTS OCR */}
+      {/* TAB 3: MATCH SCREENSHOTS (PADDLEOCR) */}
       {activeTab === 'screenshots' && event && (
         <AdminMatchScanner fixedEventId={event.id} onResultSaved={loadWorkspace} />
       )}
 
       {/* TAB 4: LIVE LEADERBOARD */}
       {activeTab === 'leaderboard' && (
-        <div className="space-y-6">
-          <div className="sp-hud-glass flex flex-wrap items-center justify-between gap-4 p-5">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#0d080a]/90 p-4">
+            <div className="inline-flex rounded-lg border border-white/10 bg-[#080607] p-0.5">
               {(
                 [
-                  { id: 'overall', label: 'Overall Standings' },
+                  { id: 'overall', label: 'Overall' },
                   { id: 'day1', label: 'Friday Qualifiers' },
                   { id: 'day2', label: 'Sunday Finale' },
                 ] as const
@@ -576,10 +636,10 @@ export default function DominationSeriesAdminPage() {
                   key={s.id}
                   type="button"
                   onClick={() => setLbScope(s.id)}
-                  className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider ${
+                  className={`cursor-pointer rounded-md px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider ${
                     lbScope === s.id
-                      ? 'sp-clay-pill text-white'
-                      : 'border border-white/15 bg-white/[0.03] text-[var(--sp-muted)]'
+                      ? 'bg-[var(--sp-red)] text-white'
+                      : 'text-[var(--sp-muted)] hover:text-white'
                   }`}
                 >
                   {s.label}
@@ -587,11 +647,11 @@ export default function DominationSeriesAdminPage() {
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <select
                 value={lbPoolFilter}
                 onChange={(e) => setLbPoolFilter(e.target.value)}
-                className="rounded-full border border-[#ffb020]/40 bg-[#080607] px-3.5 py-1.5 text-xs font-bold uppercase text-[#ffb020]"
+                className="h-9 rounded-lg border border-white/15 bg-[#080607] px-3 text-xs font-semibold uppercase text-[#ffb020]"
               >
                 <option value="all">All Pools Combined</option>
                 {pools.map((p) => (
@@ -605,18 +665,18 @@ export default function DominationSeriesAdminPage() {
                 type="button"
                 disabled={busyAction}
                 onClick={handleRecomputeLeaderboard}
-                className="sp-btn-secondary !rounded-full !px-4 !py-1.5 !text-[10px]"
+                className="sp-btn-secondary !rounded-lg !px-3.5 !py-2 !text-[11px]"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${busyAction ? 'animate-spin' : ''}`} />
-                Recompute Standings
+                Recompute
               </button>
             </div>
           </div>
 
           {currentLbRows.length === 0 ? (
-            <div className="sp-card p-10 text-center text-sm text-[var(--sp-muted)]">
-              No match results recorded for this view yet. Upload team post-match screenshots in Tab
-              3 (Match Screenshots OCR) to populate rankings automatically.
+            <div className="sp-card !transform-none p-10 text-center text-sm text-[var(--sp-muted)]">
+              No match results saved yet. Scan team screenshots in the <strong>Match OCR</strong> tab
+              to populate standings automatically.
             </div>
           ) : (
             <>
@@ -626,20 +686,25 @@ export default function DominationSeriesAdminPage() {
           )}
 
           {(workspace?.topPlayers || []).length > 0 && (
-            <div className="space-y-3 pt-4">
-              <h3 className="font-heading text-xl text-white">
-                TOP <span className="text-[var(--sp-red)]">FRAGGERS</span>
-              </h3>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="sp-card !transform-none overflow-hidden">
+              <div className="border-b border-white/10 px-5 py-3.5">
+                <h3 className="font-heading text-sm text-white">
+                  TOP <span className="text-[var(--sp-red)]">FRAGGERS</span>
+                </h3>
+              </div>
+              <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
                 {(workspace?.topPlayers || []).slice(0, 5).map((p, idx) => (
-                  <div key={p.playerId} className="sp-card sp-bracket-tl p-4">
+                  <div
+                    key={p.playerId}
+                    className="rounded-lg border border-white/10 bg-[#080607]/85 p-3.5"
+                  >
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-numeric font-bold text-[#ffb020]">#{idx + 1}</span>
                       <span className="font-numeric text-[var(--sp-muted)]">[{p.teamTag}]</span>
                     </div>
-                    <p className="mt-2 truncate font-bold text-white">{p.ign}</p>
-                    <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2 font-numeric text-xs">
-                      <span className="font-bold text-[var(--sp-red)]">{p.kills} Kills</span>
+                    <p className="mt-1.5 truncate font-semibold text-white">{p.ign}</p>
+                    <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 font-numeric text-xs">
+                      <span className="font-bold text-[var(--sp-red)]">{p.kills} K</span>
                       <span className="text-[var(--sp-muted)]">{p.damage} DMG</span>
                     </div>
                   </div>
@@ -650,25 +715,35 @@ export default function DominationSeriesAdminPage() {
         </div>
       )}
 
-      {/* TAB 5: PUBLIC EVENT CONFIG & RULES */}
+      {/* TAB 5: EVENT SETTINGS & RULES */}
       {activeTab === 'config' && (
-        <form onSubmit={handleSaveConfig} className="sp-hud-glass space-y-5 p-6 md:p-8">
-          <h2 className="font-heading text-2xl text-white">PUBLIC HUB SETTINGS &amp; RULES</h2>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <label className="text-[10px] font-bold uppercase text-[#ffb020]">Title</label>
+        <form onSubmit={handleSaveConfig} className="sp-hud-glass space-y-6 p-6">
+          <div className="border-b border-white/10 pb-3">
+            <h2 className="font-heading text-lg text-white">Public Event Details &amp; Rules</h2>
+            <p className="mt-0.5 text-xs text-[var(--sp-muted)]">
+              Changes saved here immediately update the public Domination Series hub.
+            </p>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            <div className="md:col-span-2">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+                Event Title
+              </label>
               <input
                 value={cfgTitle}
                 onChange={(e) => setCfgTitle(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 text-sm text-white"
+                className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-sm text-white"
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase text-[#ffb020]">Status</label>
+              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+                Lifecycle Status
+              </label>
               <select
                 value={cfgStatus}
                 onChange={(e) => setCfgStatus(e.target.value as TournamentEvent['status'])}
-                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 text-sm text-white"
+                className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-sm text-white"
               >
                 <option value="draft">Draft (Hidden)</option>
                 <option value="registration_open">Registration Open</option>
@@ -680,129 +755,144 @@ export default function DominationSeriesAdminPage() {
           </div>
 
           <div>
-            <label className="text-[10px] font-bold uppercase text-[#ffb020]">Subtitle</label>
+            <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+              Subtitle
+            </label>
             <input
               value={cfgSubtitle}
               onChange={(e) => setCfgSubtitle(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 text-sm text-white"
+              className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-sm text-white"
             />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-4">
             <div>
-              <label className="text-[10px] font-bold uppercase text-[#ffb020]">Prize Pool</label>
+              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+                Prize / Entry Label
+              </label>
               <input
                 value={cfgPrizePool}
                 onChange={(e) => setCfgPrizePool(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 text-sm text-white"
+                className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-sm text-white"
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase text-[#ffb020]">Total Slots</label>
+              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+                Total Slots
+              </label>
               <input
                 type="number"
                 value={cfgSlots}
                 onChange={(e) => setCfgSlots(Number(e.target.value))}
-                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 font-numeric text-sm text-white"
+                className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#080607] px-3 font-numeric text-sm text-white"
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase text-[#ffb020]">
-                Pts Per Kill
+              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+                Points / Kill
               </label>
               <input
                 type="number"
                 min={0}
                 value={cfgKillPoints}
                 onChange={(e) => setCfgKillPoints(Number(e.target.value))}
-                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 font-numeric text-sm text-white"
+                className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#080607] px-3 font-numeric text-sm text-white"
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase text-[#ffb020]">Maps</label>
+              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+                Required Maps
+              </label>
               <input
                 value={cfgMaps}
                 onChange={(e) => setCfgMaps(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 text-sm text-white"
+                className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-sm text-white"
               />
             </div>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
             <div>
-              <label className="text-[10px] font-bold uppercase text-[#ffb020]">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
                 Google Form Registration URL
               </label>
               <input
                 value={cfgRegistrationUrl}
                 onChange={(e) => setCfgRegistrationUrl(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 text-xs text-white"
+                className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-xs text-white"
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase text-[#ffb020]">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
                 YouTube Stream URL
               </label>
               <input
                 value={cfgStreamUrl}
                 onChange={(e) => setCfgStreamUrl(e.target.value)}
                 placeholder="https://www.youtube.com/@SyndiactePrime"
-                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 text-xs text-white"
+                className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-xs text-white"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-[10px] font-bold uppercase text-[#ffb020]">
-              Official Rule Summary
+            <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+              Rulebook Summary
             </label>
             <textarea
               rows={5}
               value={cfgRules}
               onChange={(e) => setCfgRules(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#080607]/85 p-3.5 text-xs leading-relaxed text-white"
+              className="mt-1 w-full rounded-lg border border-white/15 bg-[#080607] p-3 text-xs leading-relaxed text-white"
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={busyAction}
-            className="sp-clay-pill cursor-pointer px-6 py-2.5 text-xs font-bold uppercase tracking-[0.18em] disabled:opacity-50"
-          >
-            <Save className="h-4 w-4" />
-            Save Event Configuration
-          </button>
+          <div className="flex justify-end border-t border-white/10 pt-4">
+            <button
+              type="submit"
+              disabled={busyAction}
+              className="sp-clay-pill cursor-pointer px-6 py-2.5 text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+            >
+              <Save className="h-4 w-4" />
+              Save Configuration
+            </button>
+          </div>
         </form>
       )}
 
       {/* TAB 6: EVENT POLLS */}
       {activeTab === 'polls' && (
-        <div className="grid gap-6 lg:grid-cols-12">
-          <form onSubmit={handleCreatePoll} className="sp-hud-glass space-y-4 p-6 lg:col-span-5">
-            <h2 className="font-heading text-xl text-white">CREATE EVENT POLL</h2>
+        <div className="grid gap-5 lg:grid-cols-12">
+          <form onSubmit={handleCreatePoll} className="sp-hud-glass space-y-4 p-5 lg:col-span-5">
+            <div className="border-b border-white/10 pb-3">
+              <h2 className="font-heading text-base text-white">Create Event Poll</h2>
+            </div>
+
             <button
               type="button"
               disabled={busyAction || teams.length < 2}
               onClick={handleGenerateTeamPoll}
-              className="sp-btn-secondary w-full !rounded-full !py-2 !text-[10px] disabled:opacity-40"
+              className="sp-btn-secondary w-full !rounded-lg !py-2 !text-[11px] disabled:opacity-40"
             >
               <Plus className="h-3.5 w-3.5" />
               Auto-Generate Winner Poll ({teams.length} Teams)
             </button>
 
-            <div className="border-t border-white/10 pt-4 space-y-3">
+            <div className="space-y-3 border-t border-white/10 pt-4">
               <div>
-                <label className="text-[10px] font-bold uppercase text-[#ffb020]">Question</label>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+                  Question
+                </label>
                 <input
                   required
                   value={pollQuestion}
                   onChange={(e) => setPollQuestion(e.target.value)}
                   placeholder="Who dominates Friday Qualifiers?"
-                  className="mt-1 w-full rounded-lg border border-white/15 bg-[#080607]/85 px-3 py-2 text-xs text-white"
+                  className="mt-1 h-9 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-xs text-white"
                 />
               </div>
               <div>
-                <label className="text-[10px] font-bold uppercase text-[#ffb020]">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
                   Options (one per line)
                 </label>
                 <textarea
@@ -811,13 +901,13 @@ export default function DominationSeriesAdminPage() {
                   value={pollOptionsText}
                   onChange={(e) => setPollOptionsText(e.target.value)}
                   placeholder={'Pool A\nPool B\nPool C'}
-                  className="mt-1 w-full rounded-lg border border-white/15 bg-[#080607]/85 p-3 text-xs text-white"
+                  className="mt-1 w-full rounded-lg border border-white/15 bg-[#080607] p-3 text-xs text-white"
                 />
               </div>
               <button
                 type="submit"
                 disabled={busyAction}
-                className="sp-clay-pill w-full cursor-pointer py-2.5 text-[11px] font-bold uppercase tracking-[0.18em]"
+                className="sp-clay-pill w-full cursor-pointer py-2.5 text-[11px] font-bold uppercase tracking-wider"
               >
                 Launch Poll
               </button>
@@ -826,20 +916,20 @@ export default function DominationSeriesAdminPage() {
 
           <div className="space-y-4 lg:col-span-7">
             {(workspace?.polls || []).map((poll) => (
-              <div key={poll.id} className="sp-card sp-bracket-tl p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <div key={poll.id} className="sp-card sp-bracket-tl !transform-none p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
                   <span className="font-numeric text-[10px] font-bold uppercase text-[#ffb020]">
-                    {poll.totalVotes} Total Votes · {poll.isClosed ? 'Closed' : 'Active'}
+                    {poll.totalVotes} Votes · {poll.isClosed ? 'Closed' : 'Active'}
                   </span>
                   <button
                     type="button"
                     onClick={() => togglePollClose(poll)}
-                    className="cursor-pointer rounded-full border border-white/15 px-3 py-1 text-[10px] font-bold uppercase text-white/80 hover:border-[var(--sp-red)]"
+                    className="cursor-pointer rounded-lg border border-white/15 bg-[#080607] px-2.5 py-1 text-[10px] font-bold uppercase text-white/85 hover:border-[var(--sp-red)]"
                   >
                     {poll.isClosed ? 'Reopen' : 'Close Poll'}
                   </button>
                 </div>
-                <h3 className="font-heading mt-2 text-lg text-white">{poll.question}</h3>
+                <h3 className="mt-3 text-sm font-bold text-white">{poll.question}</h3>
                 <div className="mt-3 space-y-2">
                   {poll.options.map((opt) => (
                     <div key={opt.id} className="space-y-1 text-xs">
@@ -861,7 +951,7 @@ export default function DominationSeriesAdminPage() {
               </div>
             ))}
             {(workspace?.polls || []).length === 0 && (
-              <div className="sp-card p-8 text-center text-sm text-[var(--sp-muted)]">
+              <div className="sp-card !transform-none p-8 text-center text-sm text-[var(--sp-muted)]">
                 No polls attached to Domination Series yet.
               </div>
             )}

@@ -93,7 +93,6 @@ interface OcrEngineStatus {
   configured: boolean;
   engine: string;
   lang: string;
-  device?: string;
   message?: string;
 }
 
@@ -112,6 +111,7 @@ export function AdminMatchScanner({
   const [selectedMatchId, setSelectedMatchId] = useState('');
   const [selectedTeamId, setSelectedTeamId] = useState('');
   const [poolFilter, setPoolFilter] = useState<string>('all');
+  const [showNewMatchForm, setShowNewMatchForm] = useState(false);
 
   const [newStage, setNewStage] = useState('Qualifiers');
   const [newDay, setNewDay] = useState(1);
@@ -126,14 +126,7 @@ export function AdminMatchScanner({
   const [ocrConfidence, setOcrConfidence] = useState<number | null>(null);
   const [rawOcrText, setRawOcrText] = useState('');
   const [showRawText, setShowRawText] = useState(false);
-
   const [ocrStatus, setOcrStatus] = useState<OcrEngineStatus | null>(null);
-
-  useEffect(() => {
-    apiFetch<OcrEngineStatus>('/admin/matches/ocr-status')
-      .then((st) => setOcrStatus(st))
-      .catch(() => {});
-  }, []);
 
   const [placement, setPlacement] = useState(1);
   const [teamKills, setTeamKills] = useState(0);
@@ -142,6 +135,12 @@ export function AdminMatchScanner({
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    apiFetch<OcrEngineStatus>('/admin/matches/ocr-status')
+      .then((st) => setOcrStatus(st))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (fixedEventId) {
@@ -174,6 +173,7 @@ export function AdminMatchScanner({
       } else {
         setSelectedMatchId('');
         setNewMatchNo(1);
+        setShowNewMatchForm(true);
       }
       if (data.teams.length > 0) {
         setSelectedTeamId((prev) =>
@@ -280,6 +280,7 @@ export function AdminMatchScanner({
       });
       await loadEventMatches(selectedEventId);
       setSelectedMatchId(res.match.id);
+      setShowNewMatchForm(false);
       if (newGroupNo) setPoolFilter(newGroupNo);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create match');
@@ -318,7 +319,7 @@ export function AdminMatchScanner({
       setOcrConfidence(res.confidence);
       setRawOcrText(res.rawText || '');
       setFeedback(
-        `Detected via ${res.engine}: #${res.placement} placement, ${res.kills} kills. Review & click Save to update leaderboard + player stats.`
+        `PaddleOCR detected #${res.placement} placement, ${res.kills} kills, and ${res.damage} damage.`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Screenshot analysis failed');
@@ -368,7 +369,7 @@ export function AdminMatchScanner({
       await loadEventMatches(selectedEventId);
       onResultSaved?.();
       setFeedback(
-        `Saved [${currentTeam.tag}] ${currentTeam.name} (#${placement}, ${teamKills} kills, ${previewTotalPts} pts) & updated Leaderboard.`
+        `Saved [${currentTeam.tag}] ${currentTeam.name} (#${placement}, ${teamKills} kills, ${previewTotalPts} pts) and updated leaderboard.`
       );
 
       if (advanceToNext) {
@@ -390,150 +391,161 @@ export function AdminMatchScanner({
   const totalTeams = eventData?.teams.length ?? 0;
 
   return (
-    <div className="space-y-6">
-      {/* Event / Match Creation Bar */}
-      <div className="sp-hud-glass grid gap-6 p-6 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          {!fixedEventId ? (
-            <>
-              <label className="block text-[10px] font-bold uppercase tracking-[0.18em] text-[#ffb020]">
-                1. Tournament
-              </label>
+    <div className="space-y-5">
+      {/* Compact Match Selector & Collapsible New Lobby Toolbar */}
+      <div className="sp-hud-glass p-4 md:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {!fixedEventId && (
               <select
                 value={selectedEventId}
                 onChange={(e) => setSelectedEventId(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 text-sm text-white"
+                className="h-9 rounded-lg border border-white/15 bg-[#080607] px-3 text-xs font-semibold text-white"
               >
                 {events.map((ev) => (
                   <option key={ev.id} value={ev.id}>
-                    {ev.title} ({ev.status})
+                    {ev.title}
                   </option>
                 ))}
               </select>
-            </>
-          ) : (
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#ffb020]">
-                1. Select Match Lobby ({eventData?.matches.length ?? 0})
-              </span>
-              <Link
-                href="/leaderboard"
-                target="_blank"
-                className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-white/80 hover:text-[var(--sp-red)]"
-              >
-                Live Page <ExternalLink className="h-3 w-3" />
-              </Link>
-            </div>
-          )}
+            )}
 
-          <div className={fixedEventId ? 'mt-3 flex flex-wrap gap-2' : 'mt-4 flex flex-wrap gap-2'}>
-            {(eventData?.matches || []).map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => {
-                  setSelectedMatchId(m.id);
-                  if (m.groupNo) setPoolFilter(String(m.groupNo));
-                }}
-                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-all ${
-                  m.id === selectedMatchId
-                    ? 'sp-clay-pill text-white'
-                    : 'border border-white/15 bg-[#080607]/85 text-[var(--sp-muted)] hover:border-[var(--sp-red)] hover:text-white'
-                }`}
-              >
-                D{m.day} · M{m.matchNo} ({m.map}) · {m.results.length}/{totalTeams}
-              </button>
-            ))}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(eventData?.matches || []).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedMatchId(m.id);
+                    if (m.groupNo) setPoolFilter(String(m.groupNo));
+                  }}
+                  className={`cursor-pointer rounded-lg border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                    m.id === selectedMatchId
+                      ? 'border-[var(--sp-red)] bg-[var(--sp-red)]/15 text-white'
+                      : 'border-white/10 bg-[#080607]/80 text-[var(--sp-muted)] hover:border-white/25 hover:text-white'
+                  }`}
+                >
+                  D{m.day} · M{m.matchNo} ({m.map})
+                  <span className="ml-1.5 font-numeric text-[10px] text-[#ffb020]">
+                    {m.results.length}/{totalTeams}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowNewMatchForm((s) => !s)}
+              className="sp-btn-secondary !rounded-lg !px-3.5 !py-2 !text-[10px]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {showNewMatchForm ? 'Close' : 'New Match'}
+            </button>
+            <Link
+              href="/leaderboard"
+              target="_blank"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#080607] px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-white/85 hover:border-[var(--sp-red)]"
+            >
+              Leaderboard <ExternalLink className="h-3 w-3 text-[#ffb020]" />
+            </Link>
           </div>
         </div>
 
-        <form
-          onSubmit={handleCreateMatch}
-          className="border-t border-white/10 pt-4 lg:col-span-7 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0"
-        >
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#ffb020]">
-            2. Create / Open Match Lobby
-          </p>
-          <div className="mt-2 grid gap-2.5 sm:grid-cols-5">
-            <input
-              value={newStage}
-              onChange={(e) => setNewStage(e.target.value)}
-              placeholder="Stage (Qualifiers)"
-              className="rounded-lg border border-white/15 bg-[#080607]/85 px-3 py-2 text-xs text-white sm:col-span-2"
-            />
-            <input
-              type="number"
-              min={1}
-              value={newDay}
-              onChange={(e) => setNewDay(Number(e.target.value))}
-              placeholder="Day"
-              className="rounded-lg border border-white/15 bg-[#080607]/85 px-3 py-2 font-numeric text-xs text-white"
-            />
-            <input
-              type="number"
-              min={1}
-              value={newMatchNo}
-              onChange={(e) => setNewMatchNo(Number(e.target.value))}
-              placeholder="Match #"
-              className="rounded-lg border border-white/15 bg-[#080607]/85 px-3 py-2 font-numeric text-xs text-white"
-            />
-            <select
-              value={newMap}
-              onChange={(e) => setNewMap(e.target.value)}
-              className="rounded-lg border border-white/15 bg-[#080607]/85 px-3 py-2 text-xs text-white"
-            >
-              <option value="Bermuda">Bermuda</option>
-              <option value="Purgatory">Purgatory</option>
-              <option value="Kalahari">Kalahari</option>
-              <option value="Alpine">Alpine</option>
-            </select>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <select
-              value={newGroupNo}
-              onChange={(e) => setNewGroupNo(e.target.value)}
-              className="rounded-full border border-white/15 bg-[#080607]/85 px-3.5 py-1.5 text-xs text-white"
-            >
-              <option value="">All Pools / Finale</option>
-              {availablePools.map((g) => (
-                <option key={g} value={String(g)}>
-                  Pool {String.fromCharCode(64 + ((g - 1) % 26) + 1)} Only
-                </option>
-              ))}
-            </select>
+        {showNewMatchForm && (
+          <form
+            onSubmit={handleCreateMatch}
+            className="mt-4 grid gap-3 border-t border-white/10 pt-4 sm:grid-cols-6 sm:items-end"
+          >
+            <div>
+              <label className="text-[10px] font-bold uppercase text-[var(--sp-muted)]">Stage</label>
+              <input
+                value={newStage}
+                onChange={(e) => setNewStage(e.target.value)}
+                className="mt-1 h-9 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-xs text-white"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-bold uppercase text-[var(--sp-muted)]">Day</label>
+              <input
+                type="number"
+                min={1}
+                value={newDay}
+                onChange={(e) => setNewDay(Number(e.target.value))}
+                className="mt-1 h-9 w-full rounded-lg border border-white/15 bg-[#080607] px-3 font-numeric text-xs text-white"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-bold uppercase text-[var(--sp-muted)]">Match #</label>
+              <input
+                type="number"
+                min={1}
+                value={newMatchNo}
+                onChange={(e) => setNewMatchNo(Number(e.target.value))}
+                className="mt-1 h-9 w-full rounded-lg border border-white/15 bg-[#080607] px-3 font-numeric text-xs text-white"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-bold uppercase text-[var(--sp-muted)]">Map</label>
+              <select
+                value={newMap}
+                onChange={(e) => setNewMap(e.target.value)}
+                className="mt-1 h-9 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-xs text-white"
+              >
+                <option value="Bermuda">Bermuda</option>
+                <option value="Purgatory">Purgatory</option>
+                <option value="Kalahari">Kalahari</option>
+                <option value="Alpine">Alpine</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-[10px] font-bold uppercase text-[var(--sp-muted)]">Pool</label>
+              <select
+                value={newGroupNo}
+                onChange={(e) => setNewGroupNo(e.target.value)}
+                className="mt-1 h-9 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-xs text-white"
+              >
+                <option value="">All / Finale</option>
+                {availablePools.map((g) => (
+                  <option key={g} value={String(g)}>
+                    Pool {String.fromCharCode(64 + ((g - 1) % 26) + 1)}
+                  </option>
+                ))}
+              </select>
+            </div>
             <button
               type="submit"
               disabled={creatingMatch || !selectedEventId}
-              className="sp-btn-secondary !rounded-full !px-4 !py-1.5 !text-[10px]"
+              className="sp-clay-pill h-9 cursor-pointer px-4 text-[10px] font-bold uppercase tracking-wider disabled:opacity-50"
             >
-              <Plus className="h-3.5 w-3.5" />
-              {creatingMatch ? 'Creating...' : 'Create Match Lobby'}
+              {creatingMatch ? 'Creating...' : 'Create Lobby'}
             </button>
-          </div>
-        </form>
+          </form>
+        )}
       </div>
 
       {!currentMatch ? (
-        <div className="sp-card sp-bracket-tl p-10 text-center text-sm text-[var(--sp-muted)]">
-          Create or select a match above to upload registered teams&apos; post-match screenshots.
+        <div className="sp-card !transform-none p-10 text-center text-sm text-[var(--sp-muted)]">
+          Create or select a match lobby above to upload team post-match screenshots.
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Registered Teams Queue */}
-          <div className="sp-card sp-bracket-tl p-5 lg:col-span-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+        <div className="grid gap-5 lg:grid-cols-12">
+          {/* Left Queue: Registered Squads */}
+          <div className="sp-card sp-bracket-tl !transform-none flex flex-col overflow-hidden lg:col-span-4">
+            <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#080607]/60 px-4 py-3.5">
               <div>
-                <h2 className="font-heading text-base text-white">
-                  REGISTERED TEAMS ({savedCount}/{totalTeams})
+                <h2 className="font-heading text-sm text-white">
+                  SQUAD QUEUE ({savedCount}/{totalTeams})
                 </h2>
                 <p className="text-[11px] text-[var(--sp-muted)]">
-                  D{currentMatch.day} · M{currentMatch.matchNo} · {currentMatch.map}
+                  D{currentMatch.day} · Match {currentMatch.matchNo} · {currentMatch.map}
                 </p>
               </div>
               <select
                 value={poolFilter}
                 onChange={(e) => setPoolFilter(e.target.value)}
-                className="rounded-full border border-[#ffb020]/40 bg-[#080607] px-2.5 py-1 text-[10px] font-bold uppercase text-[#ffb020]"
+                className="h-7 rounded border border-white/15 bg-[#080607] px-2 text-[10px] font-bold uppercase text-[#ffb020]"
               >
                 <option value="all">All Pools</option>
                 {availablePools.map((g) => (
@@ -544,7 +556,7 @@ export function AdminMatchScanner({
               </select>
             </div>
 
-            <div className="mt-3 max-h-[540px] space-y-2 overflow-y-auto pr-1">
+            <div className="max-h-[580px] divide-y divide-white/[0.06] overflow-y-auto">
               {filteredTeams.map((t) => {
                 const res = currentMatch.results.find((r) => r.teamId === t.id);
                 const active = currentTeam?.id === t.id;
@@ -553,18 +565,18 @@ export function AdminMatchScanner({
                     key={t.id}
                     type="button"
                     onClick={() => setSelectedTeamId(t.id)}
-                    className={`flex w-full cursor-pointer items-center justify-between rounded-lg border p-3 text-left transition-all ${
+                    className={`flex w-full cursor-pointer items-center justify-between border-l-2 px-4 py-3 text-left transition-colors ${
                       active
-                        ? 'border-[var(--sp-red)] bg-[var(--sp-red)]/15'
-                        : 'border-white/10 bg-[#080607]/75 hover:border-white/30'
+                        ? 'border-[var(--sp-red)] bg-[var(--sp-red)]/12'
+                        : 'border-transparent hover:bg-white/[0.03]'
                     }`}
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-white">
+                      <p className="truncate text-xs font-bold text-white">
                         <span className="font-numeric text-[var(--sp-red)]">[{t.tag}]</span>{' '}
                         {t.name}
                       </p>
-                      <p className="text-[11px] text-[var(--sp-muted)]">
+                      <p className="mt-0.5 text-[11px] text-[var(--sp-muted)]">
                         {t.roster.length} players · Pool {String.fromCharCode(64 + (t.groupNo || 1))}
                       </p>
                     </div>
@@ -573,63 +585,64 @@ export function AdminMatchScanner({
                         <CheckCircle2 className="h-3 w-3" />#{res.placement} · {res.points}p
                       </span>
                     ) : (
-                      <span className="ml-2 shrink-0 rounded-full border border-[#ffb020]/40 bg-[#ffb020]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#ffb020]">
-                        Needs SS
+                      <span className="ml-2 shrink-0 rounded-full border border-[#ffb020]/35 bg-[#ffb020]/10 px-2 py-0.5 text-[10px] font-bold uppercase text-[#ffb020]">
+                        Pending
                       </span>
                     )}
                   </button>
                 );
               })}
               {filteredTeams.length === 0 && (
-                <p className="py-6 text-center text-xs text-[var(--sp-muted)]">
-                  No teams in this pool filter yet.
+                <p className="px-4 py-8 text-center text-xs text-[var(--sp-muted)]">
+                  No squads in this pool filter.
                 </p>
               )}
             </div>
           </div>
 
-          {/* Screenshot OCR & Score Editor */}
+          {/* Right Panel: Screenshot OCR & Score Sheet */}
           <div className="sp-hud-glass p-6 lg:col-span-8">
             {currentTeam ? (
-              <div className="space-y-6">
+              <div className="space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#ffb020]">
-                      MATCH {currentMatch.matchNo} SCREENSHOT SCANNER
+                    <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#ffb020]">
+                      Match {currentMatch.matchNo} Score Sheet
                     </span>
-                    <h2 className="font-heading mt-1 text-2xl text-white">
+                    <h2 className="font-heading mt-1 text-xl text-white">
                       [{currentTeam.tag}] {currentTeam.name}
                     </h2>
                   </div>
 
-                  <div className="rounded-lg border border-[var(--sp-red)]/45 bg-[#080607]/85 px-4 py-2 text-right">
+                  <div className="rounded-lg border border-[var(--sp-red)]/40 bg-[#080607]/85 px-4 py-2 text-right">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
-                      EXTREME SCORE ({killMultiplier} pt/kill)
+                      Calculated Points ({killMultiplier} pt/kill)
                     </p>
-                    <p className="font-numeric text-lg font-bold text-white">
+                    <p className="font-numeric text-base font-bold text-white">
                       {previewPlacePts} + {previewKillPts} ={' '}
                       <span className="text-[var(--sp-red)]">{previewTotalPts} PTS</span>
                     </p>
                   </div>
                 </div>
 
+                {/* Screenshot Dropzone + Preview Equal Height Row */}
                 <div className="grid gap-4 md:grid-cols-2">
-                  <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-[var(--sp-red)]/55 bg-[#080607]/80 p-6 text-center transition-colors hover:border-[var(--sp-red)] hover:bg-[var(--sp-red)]/5">
+                  <label className="flex h-44 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-[var(--sp-red)]/50 bg-[#080607]/75 p-5 text-center transition-colors hover:border-[var(--sp-red)] hover:bg-[var(--sp-red)]/5">
                     {analyzing ? (
                       <>
-                        <ScanSearch className="h-8 w-8 animate-pulse text-[#ffb020]" />
-                        <p className="mt-2 text-sm font-bold text-white">
-                          Running PaddleOCR Text Detection...
+                        <ScanSearch className="h-7 w-7 animate-pulse text-[#ffb020]" />
+                        <p className="mt-2 text-xs font-bold text-white">
+                          Running PaddleOCR Extraction...
                         </p>
                       </>
                     ) : (
                       <>
-                        <Upload className="h-8 w-8 text-[var(--sp-red)]" />
-                        <p className="mt-2 text-sm font-bold text-white">
+                        <Upload className="h-7 w-7 text-[var(--sp-red)]" />
+                        <p className="mt-2 text-xs font-bold text-white">
                           Upload Post-Match Screenshot
                         </p>
-                        <p className="mt-1 text-xs text-[var(--sp-muted)]">
-                          PaddleOCR detects Team Standings, Player Names, Kills &amp; Damage
+                        <p className="mt-1 text-[11px] text-[var(--sp-muted)]">
+                          Extracts standing, player names, kills &amp; damage
                         </p>
                       </>
                     )}
@@ -645,21 +658,21 @@ export function AdminMatchScanner({
                   </label>
 
                   {previewUrl ? (
-                    <div className="relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-black">
+                    <div className="h-44 overflow-hidden rounded-lg border border-white/15 bg-black">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={previewUrl}
-                        alt="Match screenshot preview"
+                        alt="Uploaded match screenshot"
                         className="h-full w-full object-contain"
                       />
                     </div>
                   ) : (
-                    <div className="flex flex-col justify-between rounded-lg border border-white/10 bg-[#080607]/70 p-4 text-xs text-[var(--sp-muted)]">
+                    <div className="flex h-44 flex-col justify-between rounded-lg border border-white/10 bg-[#080607]/65 p-4 text-xs text-[var(--sp-muted)]">
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="flex items-center gap-2 font-bold text-white">
+                          <span className="flex items-center gap-1.5 font-bold text-white">
                             <Cpu className="h-4 w-4 text-[#ffb020]" />
-                            PaddleOCR Scoreboard Engine
+                            PaddleOCR Engine
                           </span>
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
@@ -668,31 +681,27 @@ export function AdminMatchScanner({
                                 : 'bg-[#ffb020]/15 text-[#ffb020]'
                             }`}
                           >
-                            {ocrStatus?.configured === false ? 'Setup Needed' : 'PaddleOCR Ready'}
+                            {ocrStatus?.configured === false ? 'Setup Needed' : 'Ready'}
                           </span>
                         </div>
                         <p className="mt-2 leading-relaxed">
-                          Powered by Python <strong className="text-white">PaddleOCR</strong>{' '}
-                          ({ocrStatus?.lang || 'en'}) directly inside your backend — extracts{' '}
-                          <strong className="text-white">
-                            Team Position, Player Names, Kill Counts, and Damage
-                          </strong>{' '}
-                          with zero external paid APIs.
+                          Powered by Python <strong className="text-white">PaddleOCR</strong> (
+                          {ocrStatus?.lang || 'en'}). Saving updates player kills, damage, team
+                          points, and the live leaderboard immediately.
                         </p>
                       </div>
-
                       {ocrStatus?.message && !ocrStatus.configured && (
-                        <p className="mt-2 text-[11px] text-[#ffb020]">{ocrStatus.message}</p>
+                        <p className="text-[11px] text-[#ffb020]">{ocrStatus.message}</p>
                       )}
                     </div>
                   )}
                 </div>
 
                 {ocrEngine && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#ffb020]/30 bg-[#ffb020]/5 px-4 py-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#ffb020]/30 bg-[#ffb020]/5 px-4 py-2 text-xs">
                     <span className="flex items-center gap-2 text-[#ffb020]">
                       <Sparkles className="h-3.5 w-3.5" />
-                      Engine: <strong>{ocrEngine}</strong>
+                      <strong>{ocrEngine}</strong>
                       {ocrConfidence !== null && ` · ${Math.round(ocrConfidence * 100)}% confidence`}
                     </span>
                     {rawOcrText && (
@@ -701,21 +710,22 @@ export function AdminMatchScanner({
                         onClick={() => setShowRawText((s) => !s)}
                         className="cursor-pointer font-bold uppercase tracking-wider text-white/80 underline"
                       >
-                        {showRawText ? 'Hide OCR Text' : 'Inspect OCR Text'}
+                        {showRawText ? 'Hide Raw OCR' : 'Inspect Raw OCR'}
                       </button>
                     )}
                   </div>
                 )}
 
                 {showRawText && rawOcrText && (
-                  <pre className="max-h-36 overflow-auto rounded-lg border border-white/10 bg-[#080607] p-3 text-[11px] text-[var(--sp-muted)]">
+                  <pre className="max-h-32 overflow-auto rounded-lg border border-white/10 bg-[#080607] p-3 text-[11px] text-[var(--sp-muted)]">
                     {rawOcrText}
                   </pre>
                 )}
 
-                <div className="grid gap-4 sm:grid-cols-3">
+                {/* Team Position, Kills & Damage Inputs */}
+                <div className="grid gap-3 sm:grid-cols-3">
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#ffb020]">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
                       Match Position (#1–#12)
                     </label>
                     <input
@@ -724,11 +734,11 @@ export function AdminMatchScanner({
                       max={24}
                       value={placement}
                       onChange={(e) => setPlacement(Math.max(1, Number(e.target.value)))}
-                      className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2 font-numeric text-base font-bold text-white"
+                      className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#080607] px-3 font-numeric text-sm font-bold text-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#ffb020]">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
                       Total Team Kills
                     </label>
                     <input
@@ -736,11 +746,11 @@ export function AdminMatchScanner({
                       min={0}
                       value={teamKills}
                       onChange={(e) => setTeamKills(Math.max(0, Number(e.target.value)))}
-                      className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2 font-numeric text-base font-bold text-white"
+                      className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#080607] px-3 font-numeric text-sm font-bold text-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#ffb020]">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
                       Total Team Damage
                     </label>
                     <input
@@ -748,82 +758,88 @@ export function AdminMatchScanner({
                       min={0}
                       value={teamDamage}
                       onChange={(e) => setTeamDamage(Math.max(0, Number(e.target.value)))}
-                      className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2 font-numeric text-base font-bold text-white"
+                      className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#080607] px-3 font-numeric text-sm font-bold text-white"
                     />
                   </div>
                 </div>
 
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-white">
-                    Per-Player Kills &amp; Damage Breakdown
-                  </h3>
+                {/* Clean Player Stats Table */}
+                <div className="overflow-hidden rounded-lg border border-white/10 bg-[#080607]/65">
+                  <div className="border-b border-white/10 px-4 py-2.5">
+                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-white">
+                      Player Kills &amp; Damage Breakdown
+                    </h3>
+                  </div>
+
                   {playerStats.length === 0 ? (
-                    <p className="mt-2 text-xs text-[var(--sp-muted)]">
-                      No roster players linked to this team yet; team totals above will still update standings.
+                    <p className="p-4 text-xs text-[var(--sp-muted)]">
+                      No roster players linked to this team; team totals above will still update
+                      standings.
                     </p>
                   ) : (
-                    <div className="mt-3 space-y-2">
-                      {playerStats.map((ps, idx) => (
-                        <div
-                          key={ps.playerId || `${ps.ign}-${idx}`}
-                          className="grid items-center gap-3 rounded-lg border border-white/10 bg-[#080607]/80 p-3 sm:grid-cols-12"
-                        >
-                          <div className="sm:col-span-6">
-                            <p className="text-sm font-bold text-white">{ps.ign}</p>
-                            <p className="font-numeric text-[11px] text-[var(--sp-muted)]">
-                              {ps.role || 'Player'} {ps.ffUid ? `· UID ${ps.ffUid}` : ''}
-                            </p>
-                          </div>
-                          <div className="sm:col-span-3">
-                            <label className="block text-[10px] font-bold uppercase text-[var(--sp-muted)]">
-                              Kills
-                            </label>
-                            <input
-                              type="number"
-                              min={0}
-                              value={ps.kills}
-                              onChange={(e) => updatePlayerStat(idx, 'kills', Number(e.target.value))}
-                              className="mt-1 w-full rounded border border-white/15 bg-[#140d0f] px-2.5 py-1.5 font-numeric text-sm font-bold text-[var(--sp-red)]"
-                            />
-                          </div>
-                          <div className="sm:col-span-3">
-                            <label className="block text-[10px] font-bold uppercase text-[var(--sp-muted)]">
-                              Damage
-                            </label>
-                            <input
-                              type="number"
-                              min={0}
-                              value={ps.damage}
-                              onChange={(e) =>
-                                updatePlayerStat(idx, 'damage', Number(e.target.value))
-                              }
-                              className="mt-1 w-full rounded border border-white/15 bg-[#140d0f] px-2.5 py-1.5 font-numeric text-sm text-white"
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-white/10 bg-white/[0.02] text-[10px] uppercase tracking-wider text-[var(--sp-muted)]">
+                          <th className="px-4 py-2">Player</th>
+                          <th className="px-4 py-2">UID</th>
+                          <th className="w-24 px-4 py-2">Kills</th>
+                          <th className="w-28 px-4 py-2">Damage</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.06]">
+                        {playerStats.map((ps, idx) => (
+                          <tr key={ps.playerId || `${ps.ign}-${idx}`}>
+                            <td className="px-4 py-2 font-semibold text-white">{ps.ign}</td>
+                            <td className="px-4 py-2 font-numeric text-[11px] text-[var(--sp-muted)]">
+                              {ps.ffUid || '—'}
+                            </td>
+                            <td className="px-4 py-2">
+                              <input
+                                type="number"
+                                min={0}
+                                value={ps.kills}
+                                onChange={(e) =>
+                                  updatePlayerStat(idx, 'kills', Number(e.target.value))
+                                }
+                                className="h-8 w-full rounded border border-white/15 bg-[#140d0f] px-2.5 font-numeric text-xs font-bold text-[var(--sp-red)]"
+                              />
+                            </td>
+                            <td className="px-4 py-2">
+                              <input
+                                type="number"
+                                min={0}
+                                value={ps.damage}
+                                onChange={(e) =>
+                                  updatePlayerStat(idx, 'damage', Number(e.target.value))
+                                }
+                                className="h-8 w-full rounded border border-white/15 bg-[#140d0f] px-2.5 font-numeric text-xs text-white"
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   )}
                 </div>
 
                 {error && (
-                  <div className="rounded-lg border border-[var(--sp-red)] bg-[var(--sp-red)]/10 p-3 text-xs text-[var(--sp-red)]">
+                  <div className="rounded-lg border border-[var(--sp-red)] bg-[var(--sp-red)]/10 px-4 py-2.5 text-xs text-[var(--sp-red)]">
                     {error}
                   </div>
                 )}
 
                 {feedback && (
-                  <div className="rounded-lg border border-emerald-500/50 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+                  <div className="rounded-lg border border-emerald-500/45 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-300">
                     {feedback}
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-3 border-t border-white/10 pt-4">
                   <button
                     type="button"
                     disabled={saving}
                     onClick={() => handleSaveTeamResult(true)}
-                    className="sp-clay-pill px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] cursor-pointer disabled:opacity-50"
+                    className="sp-clay-pill cursor-pointer px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider disabled:opacity-50"
                   >
                     {saving ? 'Saving & Updating Leaderboard...' : 'Save Result & Next Team'}
                   </button>
@@ -831,7 +847,7 @@ export function AdminMatchScanner({
                     type="button"
                     disabled={saving}
                     onClick={() => handleSaveTeamResult(false)}
-                    className="sp-btn-secondary !rounded-full !px-5 !py-2.5 !text-xs disabled:opacity-50"
+                    className="sp-btn-secondary !rounded-lg !px-4 !py-2.5 !text-[11px] disabled:opacity-50"
                   >
                     Save Only
                   </button>
