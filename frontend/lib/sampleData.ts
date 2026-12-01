@@ -1,6 +1,8 @@
 import { TournamentEvent, LeaderboardRow, Poll, Team } from './types';
+import { DOMINATION_SERIES_EVENT } from './dominationSeries';
 
 export const SAMPLE_EVENTS: TournamentEvent[] = [
+  DOMINATION_SERIES_EVENT,
   {
     id: 'ev-1',
     slug: 'syndicate-prime-showdown-s1',

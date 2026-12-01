@@ -1,5 +1,10 @@
 # Dependencies
 node_modules/
+.venv/
+backend/.venv/
+backend/.paddlex/
+__pycache__/
+*.pyc
 .pnp
 .pnp.js
 

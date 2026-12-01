@@ -88,7 +88,11 @@ export function LeaderboardTable({
             {filtered.map((row) => {
               const isTop3 = row.rank <= 3;
               const isExpanded = expandedId === row.teamId;
-              const breakdown = isExpanded ? getSampleMatchBreakdown(row) : [];
+              const breakdown = isExpanded
+                ? row.matchHistory && row.matchHistory.length > 0
+                  ? row.matchHistory
+                  : getSampleMatchBreakdown(row)
+                : [];
 
               return (
                 <React.Fragment key={row.teamId}>
@@ -153,10 +157,10 @@ export function LeaderboardTable({
                     <tr className="bg-[var(--sp-black)]/80">
                       <td colSpan={compact ? 7 : 8} className="px-6 py-4">
                         <div className="grid gap-2 sm:grid-cols-4">
-                          {breakdown.map((m) => (
+                          {breakdown.map((m, idx) => (
                             <div
-                              key={m.matchNo}
-                              className="border border-[var(--sp-line)] bg-[var(--sp-deep-black)] p-3 text-xs"
+                              key={`${m.matchNo}-${idx}`}
+                              className="rounded border border-[var(--sp-line)] bg-[var(--sp-deep-black)] p-3 text-xs"
                             >
                               <div className="flex items-center justify-between text-[var(--sp-muted)]">
                                 <span className="font-bold uppercase tracking-wider text-white">
@@ -171,6 +175,23 @@ export function LeaderboardTable({
                                   {m.points} pts
                                 </span>
                               </div>
+                              {'playerStats' in m &&
+                                Array.isArray(m.playerStats) &&
+                                m.playerStats.length > 0 && (
+                                  <div className="mt-2 space-y-1 border-t border-white/10 pt-2 text-[11px] text-[var(--sp-muted)]">
+                                    {m.playerStats.map((ps) => (
+                                      <div
+                                        key={ps.ign}
+                                        className="flex items-center justify-between"
+                                      >
+                                        <span className="truncate">{ps.ign}</span>
+                                        <span className="font-numeric font-semibold text-white">
+                                          {ps.kills}K
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
                             </div>
                           ))}
                         </div>

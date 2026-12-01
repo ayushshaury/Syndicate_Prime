@@ -3,13 +3,44 @@ import { Team, Player, TeamMember } from '../models/Team.js';
 import { Registration } from '../models/Registration.js';
 import { Poll, PollOption } from '../models/Poll.js';
 import { normalizeTeamName, slugify } from '../utils/slugify.js';
+import { poolLabelFromGroupNo } from './dominationService.js';
+
+const IGNORE_HEADER_PATTERNS = [
+  /timestamp/,
+  /student\s*id/,
+  /roll\s*no/,
+  /enrollment/,
+  /college/,
+  /branch/,
+  /department/,
+  /semester/,
+  /year\s*of\s*study/,
+  /whatsapp/,
+  /phone/,
+  /mobile/,
+  /contact/,
+  /email/,
+  /transaction/,
+  /payment/,
+  /agree/,
+  /consent/,
+  /confirm/,
+  /declaration/,
+  /screenshot/,
+];
 
 function cleanHeader(h) {
   return String(h || '')
     .trim()
     .toLowerCase()
     .replace(/[_-]+/g, ' ')
-    .replace(/\s+/g, ' ');
+    .replace(/[^\w\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isIgnoredHeader(c) {
+  return !c || IGNORE_HEADER_PATTERNS.some((rx) => rx.test(c));
 }
 
 function generateTag(teamName) {
@@ -28,98 +59,158 @@ function generateTag(teamName) {
   return (words[0] || 'TM').slice(0, 3).toUpperCase();
 }
 
-function detectColumns(headers) {
-  const mapping = {
-    teamName: null,
-    teamTag: null,
-    region: null,
-    leaderName: null,
-    leaderContact: null,
-    singleIgn: null,
-    singleUid: null,
-    singleRole: null,
-    playerSlots: [], // [{ index, ignCol, uidCol, roleCol, isSub }]
+function extractSlotNumber(c) {
+  if (/\b(1|1st|first|one)\b/.test(c)) return 1;
+  if (/\b(2|2nd|second|two)\b/.test(c)) return 2;
+  if (/\b(3|3rd|third|three)\b/.test(c)) return 3;
+  if (/\b(4|4th|fourth|four)\b/.test(c)) return 4;
+  return null;
+}
+
+function isUidHeader(c) {
+  if (isIgnoredHeader(c)) return false;
+  return /\b(uid|ff id|ffid|free fire id|freefire id|game id|player id|character id)\b/.test(c) || c === 'id';
+}
+
+function isNameHeader(c) {
+  if (isIgnoredHeader(c) || isUidHeader(c)) return false;
+  return /\b(player|member|teammate|ign|in game name|name)\b/.test(c);
+}
+
+/**
+ * Detects column indices from a raw header row (preserving exact column indices
+ * even when Google Forms exports duplicate headers like "UID", "UID", "UID", "UID").
+ */
+function detectColumnsByIndex(headers) {
+  const cleaned = headers.map((h) => cleanHeader(h));
+  const usedIndices = new Set();
+
+  let teamNameIdx = -1;
+  let teamTagIdx = -1;
+  let leaderNameIdx = -1;
+  let leaderUidIdx = -1;
+
+  // 1. Identify Team Name, Tag, Team Leader Name & optional Leader UID
+  cleaned.forEach((c, idx) => {
+    if (!c) return;
+    if (teamNameIdx === -1 && /(team|squad|clan)\s*(name)?$/.test(c) && !c.includes('leader') && !c.includes('tag')) {
+      teamNameIdx = idx;
+      usedIndices.add(idx);
+    } else if (teamTagIdx === -1 && /(team|squad|clan)?\s*tag/.test(c)) {
+      teamTagIdx = idx;
+      usedIndices.add(idx);
+    } else if (
+      /(team leader|group leader|squad leader|leader|captain|igl)/.test(c) &&
+      !/(whatsapp|phone|mobile|email|contact)/.test(c)
+    ) {
+      if (isUidHeader(c) && leaderUidIdx === -1) {
+        leaderUidIdx = idx;
+        usedIndices.add(idx);
+      } else if (leaderNameIdx === -1) {
+        leaderNameIdx = idx;
+        usedIndices.add(idx);
+      }
+    }
+  });
+
+  if (teamNameIdx === -1) {
+    const fallbackIdx = cleaned.findIndex(
+      (c, idx) => !usedIndices.has(idx) && (c.includes('team') || c.includes('squad')) && !c.includes('leader')
+    );
+    if (fallbackIdx !== -1) {
+      teamNameIdx = fallbackIdx;
+      usedIndices.add(fallbackIdx);
+    }
+  }
+
+  // 2. Try numbered / ordinal player slots (1..4)
+  const slots = new Map();
+  for (let i = 1; i <= 4; i += 1) {
+    slots.set(i, { index: i, ignIdx: -1, uidIdx: -1 });
+  }
+
+  cleaned.forEach((c, idx) => {
+    if (usedIndices.has(idx) || isIgnoredHeader(c)) return;
+    const slotNo = extractSlotNumber(c);
+    if (!slotNo || slotNo > 4) return;
+    const slot = slots.get(slotNo);
+
+    if (isUidHeader(c) && slot.uidIdx === -1) {
+      slot.uidIdx = idx;
+      usedIndices.add(idx);
+    } else if ((isNameHeader(c) || c.includes(`p${slotNo}`) || c.includes(`member ${slotNo}`)) && slot.ignIdx === -1) {
+      slot.ignIdx = idx;
+      usedIndices.add(idx);
+    }
+  });
+
+  // Pair adjacent unnumbered UID columns immediately following numbered IGN columns (e.g. "Player 1 Name", "UID", "Player 2 Name", "UID")
+  for (let i = 1; i <= 4; i += 1) {
+    const slot = slots.get(i);
+    if (slot.ignIdx !== -1 && slot.uidIdx === -1) {
+      const nextIdx = slot.ignIdx + 1;
+      if (nextIdx < cleaned.length && !usedIndices.has(nextIdx) && isUidHeader(cleaned[nextIdx])) {
+        slot.uidIdx = nextIdx;
+        usedIndices.add(nextIdx);
+      }
+    }
+  }
+
+  let playerSlots = Array.from(slots.values()).filter((s) => s.ignIdx !== -1 || s.uidIdx !== -1);
+
+  // If Leader has a UID and Player 1 slot was omitted (Form starts directly with Leader + Player 2..4)
+  if (
+    leaderNameIdx !== -1 &&
+    leaderUidIdx !== -1 &&
+    !playerSlots.some((s) => s.index === 1) &&
+    playerSlots.length <= 3
+  ) {
+    playerSlots = [{ index: 1, ignIdx: leaderNameIdx, uidIdx: leaderUidIdx }, ...playerSlots];
+  }
+
+  // 3. Fallback positional pairing if sheet has unnumbered repeated columns: IGN/Name, UID pairs
+  if (playerSlots.length === 0) {
+    const candidateNames = [];
+    const candidateUids = [];
+    cleaned.forEach((c, idx) => {
+      if (usedIndices.has(idx) || isIgnoredHeader(c)) return;
+      if (isUidHeader(c)) candidateUids.push(idx);
+      else if (isNameHeader(c)) candidateNames.push(idx);
+    });
+
+    if (candidateNames.length >= 2 || candidateUids.length >= 2) {
+      const pairCount = Math.min(4, Math.max(candidateNames.length, candidateUids.length));
+      for (let i = 0; i < pairCount; i += 1) {
+        playerSlots.push({
+          index: i + 1,
+          ignIdx: candidateNames[i] ?? -1,
+          uidIdx: candidateUids[i] ?? -1,
+        });
+      }
+    }
+  }
+
+  // 4. Long format fallback (1 row = 1 player)
+  let singleIgnIdx = -1;
+  let singleUidIdx = -1;
+  if (playerSlots.length === 0) {
+    cleaned.forEach((c, idx) => {
+      if (usedIndices.has(idx) || isIgnoredHeader(c)) return;
+      if (singleUidIdx === -1 && isUidHeader(c)) singleUidIdx = idx;
+      else if (singleIgnIdx === -1 && isNameHeader(c)) singleIgnIdx = idx;
+    });
+  }
+
+  return {
+    headers,
+    teamNameIdx,
+    teamTagIdx,
+    leaderNameIdx,
+    leaderUidIdx,
+    playerSlots: playerSlots.slice(0, 4),
+    singleIgnIdx,
+    singleUidIdx,
   };
-
-  const normalized = headers.map((h) => ({ raw: h, clean: cleanHeader(h) }));
-
-  for (const h of normalized) {
-    const c = h.clean;
-    if (!mapping.teamName && /(team|squad|clan)\s*(name)?$/.test(c) && !c.includes('tag')) {
-      mapping.teamName = h.raw;
-    } else if (!mapping.teamTag && /(team|squad|clan)?\s*tag/.test(c)) {
-      mapping.teamTag = h.raw;
-    } else if (!mapping.region && /(region|server|country)/.test(c)) {
-      mapping.region = h.raw;
-    } else if (
-      !mapping.leaderName &&
-      /(group leader|team leader|leader|captain|igl)/.test(c) &&
-      !/(email|phone|whatsapp|uid|contact)/.test(c)
-    ) {
-      mapping.leaderName = h.raw;
-    } else if (
-      !mapping.leaderContact &&
-      /(whatsapp|phone|contact|captain email|leader email|email)/.test(c)
-    ) {
-      mapping.leaderContact = h.raw;
-    }
-  }
-
-  // Fallback teamName match if it contains "team" or "squad"
-  if (!mapping.teamName) {
-    const found = normalized.find((h) => h.clean.includes('team') || h.clean.includes('squad'));
-    if (found) mapping.teamName = found.raw;
-  }
-
-  // Detect numbered player columns: Player 1 / P1 / IGN 1 / UID 1 / Sub 1
-  for (let i = 1; i <= 6; i += 1) {
-    const isSub = i > 4;
-    const subIdx = i - 4;
-    const patterns = isSub
-      ? [
-          new RegExp(`(sub|substitute)\\s*${subIdx}`),
-          new RegExp(`(player|p)\\s*${i}`),
-        ]
-      : [new RegExp(`(player|p)\\s*${i}`), new RegExp(`ign\\s*${i}`), new RegExp(`member\\s*${i}`)];
-
-    let ignCol = null;
-    let uidCol = null;
-    let roleCol = null;
-
-    for (const h of normalized) {
-      const c = h.clean;
-      const matchesSlot = patterns.some((rx) => rx.test(c)) || new RegExp(`\\b${i}\\b`).test(c);
-      if (!matchesSlot) continue;
-
-      if (c.includes('uid') || c.includes('id')) {
-        if (!uidCol) uidCol = h.raw;
-      } else if (c.includes('role')) {
-        if (!roleCol) roleCol = h.raw;
-      } else if (!ignCol) {
-        ignCol = h.raw;
-      }
-    }
-
-    if (ignCol || uidCol) {
-      mapping.playerSlots.push({ index: i, ignCol, uidCol, roleCol, isSub });
-    }
-  }
-
-  // Long format detection (1 row = 1 player)
-  if (mapping.playerSlots.length === 0) {
-    for (const h of normalized) {
-      const c = h.clean;
-      if (!mapping.singleIgn && /(ign|in game name|player name|player)/.test(c)) {
-        mapping.singleIgn = h.raw;
-      } else if (!mapping.singleUid && /(uid|ff uid|free fire id|player id)/.test(c)) {
-        mapping.singleUid = h.raw;
-      } else if (!mapping.singleRole && c.includes('role')) {
-        mapping.singleRole = h.raw;
-      }
-    }
-  }
-
-  return mapping;
 }
 
 export function assignPoolsToTeams(teams, teamsPerPool = 12) {
@@ -127,14 +218,22 @@ export function assignPoolsToTeams(teams, teamsPerPool = 12) {
   return teams.map((team, idx) => {
     const groupNo = Math.floor(idx / size) + 1;
     const slotNo = (idx % size) + 1;
-    const poolLetter = String.fromCharCode(64 + ((groupNo - 1) % 26) + 1);
     return {
       ...team,
       groupNo,
       slotNo,
-      poolName: `Pool ${poolLetter}`,
+      poolName: poolLabelFromGroupNo(groupNo),
     };
   });
+}
+
+function cellStr(row, idx) {
+  if (idx < 0 || idx >= row.length) return '';
+  return String(row[idx] ?? '').trim();
+}
+
+function cleanUid(val) {
+  return String(val ?? '').replace(/\D/g, '');
 }
 
 export function parseExcelBuffer(buffer, { teamsPerPool = 12 } = {}) {
@@ -147,124 +246,116 @@ export function parseExcelBuffer(buffer, { teamsPerPool = 12 } = {}) {
   }
 
   const sheet = workbook.Sheets[sheetName];
-  const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-  if (!rawRows.length) {
-    const err = new Error('The uploaded worksheet is empty.');
+  const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+  // Find the first non-trivial header row (>= 2 filled columns)
+  const headerRowIdx = matrix.findIndex(
+    (row) => Array.isArray(row) && row.filter((c) => String(c).trim() !== '').length >= 2
+  );
+  if (headerRowIdx === -1 || headerRowIdx >= matrix.length - 1) {
+    const err = new Error('The uploaded worksheet is empty or missing headers.');
     err.status = 400;
     throw err;
   }
 
-  const headers = Object.keys(rawRows[0]);
-  const mapping = detectColumns(headers);
+  const headers = matrix[headerRowIdx].map((h, i) => String(h || `Column ${i + 1}`).trim());
+  const dataRows = matrix
+    .slice(headerRowIdx + 1)
+    .filter((row) => Array.isArray(row) && row.some((c) => String(c).trim() !== ''));
+
+  if (!dataRows.length) {
+    const err = new Error('The uploaded worksheet has no team rows.');
+    err.status = 400;
+    throw err;
+  }
+
+  const mapping = detectColumnsByIndex(headers);
   const warnings = [];
   let teams = [];
 
   if (mapping.playerSlots.length > 0) {
-    // Wide format: each row is one team
-    teams = rawRows
+    teams = dataRows
       .map((row, rowIdx) => {
-        const teamName = String(
-          (mapping.teamName ? row[mapping.teamName] : '') || `Team ${rowIdx + 1}`
-        ).trim();
+        const teamName = cellStr(row, mapping.teamNameIdx);
         if (!teamName) return null;
 
-        const rawTag = mapping.teamTag ? String(row[mapping.teamTag] || '').trim() : '';
+        const rawTag = cellStr(row, mapping.teamTagIdx);
         const teamTag = (rawTag || generateTag(teamName)).toUpperCase().slice(0, 5);
-        const region = mapping.region ? String(row[mapping.region] || 'India').trim() : 'India';
-        const leaderName = mapping.leaderName
-          ? String(row[mapping.leaderName] || '').trim()
-          : '';
-        const leaderContact = mapping.leaderContact
-          ? String(row[mapping.leaderContact] || '').trim()
-          : '';
+        const explicitLeader = cellStr(row, mapping.leaderNameIdx);
 
         const players = [];
-        for (const slot of mapping.playerSlots) {
-          const ign = slot.ignCol ? String(row[slot.ignCol] || '').trim() : '';
-          const ffUid = slot.uidCol
-            ? String(row[slot.uidCol] || '').replace(/\D/g, '')
-            : '';
-          const roleRaw = slot.roleCol ? String(row[slot.roleCol] || '').trim() : '';
-          const role = ['IGL', 'Rusher', 'Support', 'Sniper', 'Flex'].includes(roleRaw)
-            ? roleRaw
-            : slot.index === 1
-            ? 'IGL'
-            : 'Flex';
-
+        for (let i = 0; i < mapping.playerSlots.length; i += 1) {
+          const slot = mapping.playerSlots[i];
+          const ign = cellStr(row, slot.ignIdx);
+          const ffUid = cleanUid(cellStr(row, slot.uidIdx));
           if (ign || ffUid) {
             players.push({
-              ign: ign || `${teamTag}_P${slot.index}`,
-              ffUid: ffUid || '',
-              role,
-              isSub: slot.isSub,
+              ign: ign || `${teamTag}_P${i + 1}`,
+              ffUid,
+              role: i === 0 ? 'IGL' : 'Flex',
+              isSub: false,
             });
           }
         }
 
-        // If leaderName wasn't a dedicated column, use Player 1 IGN
-        const resolvedLeader = leaderName || players[0]?.ign || '';
-        if (leaderName && players.length > 0 && !players.some((p) => p.ign === leaderName)) {
-          players[0].role = 'IGL';
+        // Guarantee up to 4 clean member slots for the Team Card
+        const leaderName = explicitLeader || players[0]?.ign || '';
+        if (explicitLeader && players.length > 0) {
+          const leaderIdx = players.findIndex(
+            (p) => p.ign.toLowerCase() === explicitLeader.toLowerCase()
+          );
+          if (leaderIdx >= 0) {
+            players[leaderIdx].role = 'IGL';
+          } else {
+            players[0].role = 'IGL';
+          }
         }
 
         return {
           tempId: `row-${rowIdx + 1}`,
           teamName,
           teamTag,
-          region: region || 'India',
-          leaderName: resolvedLeader,
-          leaderContact,
-          players,
+          region: 'India',
+          leaderName,
+          players: players.slice(0, 4),
           rowWarnings: [],
         };
       })
       .filter(Boolean);
   } else {
-    // Long format: multiple rows per team
+    // Long format fallback: group rows by Team Name (up to 4 members per squad)
     const grouped = new Map();
-    for (let i = 0; i < rawRows.length; i += 1) {
-      const row = rawRows[i];
-      const teamName = String(
-        (mapping.teamName ? row[mapping.teamName] : '') || ''
-      ).trim();
+    for (let i = 0; i < dataRows.length; i += 1) {
+      const row = dataRows[i];
+      const teamName = cellStr(row, mapping.teamNameIdx);
       if (!teamName) continue;
 
       const key = normalizeTeamName(teamName);
       if (!grouped.has(key)) {
-        const rawTag = mapping.teamTag ? String(row[mapping.teamTag] || '').trim() : '';
+        const rawTag = cellStr(row, mapping.teamTagIdx);
         grouped.set(key, {
           tempId: `team-${grouped.size + 1}`,
           teamName,
           teamTag: (rawTag || generateTag(teamName)).toUpperCase().slice(0, 5),
-          region: mapping.region ? String(row[mapping.region] || 'India').trim() : 'India',
-          leaderName: mapping.leaderName ? String(row[mapping.leaderName] || '').trim() : '',
-          leaderContact: mapping.leaderContact
-            ? String(row[mapping.leaderContact] || '').trim()
-            : '',
+          region: 'India',
+          leaderName: cellStr(row, mapping.leaderNameIdx),
           players: [],
           rowWarnings: [],
         });
       }
 
       const teamEntry = grouped.get(key);
-      const ign = mapping.singleIgn ? String(row[mapping.singleIgn] || '').trim() : '';
-      const ffUid = mapping.singleUid
-        ? String(row[mapping.singleUid] || '').replace(/\D/g, '')
-        : '';
-      const roleRaw = mapping.singleRole ? String(row[mapping.singleRole] || '').trim() : '';
-      const role = ['IGL', 'Rusher', 'Support', 'Sniper', 'Flex'].includes(roleRaw)
-        ? roleRaw
-        : teamEntry.players.length === 0
-        ? 'IGL'
-        : 'Flex';
-
-      if (ign || ffUid) {
-        teamEntry.players.push({
-          ign: ign || `${teamEntry.teamTag}_P${teamEntry.players.length + 1}`,
-          ffUid,
-          role,
-          isSub: teamEntry.players.length >= 4,
-        });
+      if (teamEntry.players.length < 4) {
+        const ign = cellStr(row, mapping.singleIgnIdx);
+        const ffUid = cleanUid(cellStr(row, mapping.singleUidIdx));
+        if (ign || ffUid) {
+          teamEntry.players.push({
+            ign: ign || `${teamEntry.teamTag}_P${teamEntry.players.length + 1}`,
+            ffUid,
+            role: teamEntry.players.length === 0 ? 'IGL' : 'Flex',
+            isSub: false,
+          });
+        }
       }
       if (!teamEntry.leaderName && teamEntry.players[0]) {
         teamEntry.leaderName = teamEntry.players[0].ign;
@@ -273,7 +364,7 @@ export function parseExcelBuffer(buffer, { teamsPerPool = 12 } = {}) {
     teams = Array.from(grouped.values());
   }
 
-  // Conflict checks across parsed teams
+  // Conflict checks across extracted Team Cards
   const seenTeamNames = new Set();
   const seenUids = new Set();
   for (const t of teams) {
@@ -283,8 +374,8 @@ export function parseExcelBuffer(buffer, { teamsPerPool = 12 } = {}) {
     }
     seenTeamNames.add(norm);
 
-    if (t.players.length === 0) {
-      t.rowWarnings.push('No players detected');
+    if (t.players.length < 4) {
+      t.rowWarnings.push(`Only ${t.players.length}/4 members detected`);
     }
     for (const p of t.players) {
       if (!p.ffUid) {
@@ -306,18 +397,34 @@ export function parseExcelBuffer(buffer, { teamsPerPool = 12 } = {}) {
     sheetName,
     headers,
     detectedFormat: mapping.playerSlots.length > 0 ? 'wide' : 'long',
-    mapping,
+    extractedFields: ['Team Name', 'Team Leader', '4 Members (IGN + UID)'],
+    mapping: {
+      teamNameColumn: mapping.teamNameIdx >= 0 ? headers[mapping.teamNameIdx] : null,
+      leaderNameColumn: mapping.leaderNameIdx >= 0 ? headers[mapping.leaderNameIdx] : null,
+      memberColumns: mapping.playerSlots.map((s) => ({
+        memberNo: s.index,
+        nameColumn: s.ignIdx >= 0 ? headers[s.ignIdx] : null,
+        uidColumn: s.uidIdx >= 0 ? headers[s.uidIdx] : null,
+      })),
+    },
     totalTeams: pooledTeams.length,
     warnings,
     teams: pooledTeams,
   };
 }
 
+/**
+ * Commits extracted/edited Team Cards into MongoDB.
+ * By default publishImmediately = false so live public users CANNOT see imported teams
+ * until the admin explicitly publishes them.
+ */
 export async function commitImportedTeams({
   event,
   adminUser,
   teams,
   createPredictionPoll = false,
+  publishImmediately = false,
+  replaceRoster = true,
 }) {
   const created = [];
 
@@ -331,6 +438,9 @@ export async function commitImportedTeams({
       .trim()
       .toUpperCase()
       .slice(0, 5);
+    const leaderName = String(item.leaderName || item.players?.[0]?.ign || '').trim();
+    const groupNo = Number(item.groupNo) || 1;
+    const slotNo = Number(item.slotNo) || idx + 1;
 
     let team = await Team.findOne({ normalizedName });
     if (!team) {
@@ -345,46 +455,67 @@ export async function commitImportedTeams({
         tag: cleanTag,
         slug: baseSlug,
         region: item.region || 'India',
-        groupNo: item.groupNo || 1,
-        seed: item.slotNo || idx + 1,
+        leaderName,
+        isPublished: Boolean(publishImmediately),
+        groupNo,
+        seed: slotNo,
         captainUserId: adminUser._id,
       });
     } else {
-      team.groupNo = item.groupNo || team.groupNo || 1;
-      team.seed = item.slotNo || team.seed || idx + 1;
+      team.name = cleanName;
+      team.tag = cleanTag;
+      if (leaderName) team.leaderName = leaderName;
+      team.groupNo = groupNo;
+      team.seed = slotNo;
+      if (publishImmediately) {
+        team.isPublished = true;
+      }
       await team.save();
     }
 
-    // Create/link players
-    const players = Array.isArray(item.players) ? item.players : [];
+    const players = Array.isArray(item.players) ? item.players.slice(0, 4) : [];
+    const syncedPlayerIds = [];
+
     for (let pIdx = 0; pIdx < players.length; pIdx += 1) {
       const p = players[pIdx];
       const ign = String(p.ign || '').trim();
       if (!ign) continue;
 
       const ffUid =
-        String(p.ffUid || '').replace(/\D/g, '') ||
-        `${Date.now().toString().slice(-6)}${idx}${pIdx}`;
+        cleanUid(p.ffUid) || `${Date.now().toString().slice(-6)}${idx}${pIdx}`;
+      const role = p.role || (pIdx === 0 ? 'IGL' : 'Flex');
 
       let player = await Player.findOne({ ffUid });
       if (!player) {
         player = await Player.create({
           ffUid,
           ign,
-          role: p.role || (pIdx === 0 ? 'IGL' : 'Flex'),
+          role,
         });
+      } else {
+        player.ign = ign;
+        player.role = role;
+        await player.save();
       }
+      syncedPlayerIds.push(player._id);
 
       await TeamMember.findOneAndUpdate(
         { teamId: team._id, playerId: player._id },
         {
           teamId: team._id,
           playerId: player._id,
-          role: p.role || (pIdx === 0 ? 'IGL' : 'Flex'),
-          isSub: Boolean(p.isSub || pIdx >= 4),
+          role,
+          isSub: false,
         },
         { upsert: true, new: true }
       );
+    }
+
+    if (replaceRoster && syncedPlayerIds.length > 0) {
+      await TeamMember.deleteMany({
+        teamId: team._id,
+        playerId: { $nin: syncedPlayerIds },
+      });
     }
 
     if (event) {
@@ -395,12 +526,11 @@ export async function commitImportedTeams({
           teamId: team._id,
           userId: adminUser._id,
           status: 'approved',
-          groupNo: item.groupNo || 1,
-          slotNo: item.slotNo || idx + 1,
+          groupNo,
+          slotNo,
           answers: {
-            leaderName: item.leaderName || '',
-            leaderContact: item.leaderContact || '',
-            poolName: item.poolName || 'Pool A',
+            leaderName,
+            poolName: item.poolName || poolLabelFromGroupNo(groupNo),
           },
           reviewedBy: adminUser._id,
           reviewedAt: new Date(),
@@ -413,9 +543,11 @@ export async function commitImportedTeams({
       teamId: team._id.toString(),
       name: team.name,
       tag: team.tag,
-      groupNo: item.groupNo || 1,
-      slotNo: item.slotNo || idx + 1,
-      poolName: item.poolName || 'Pool A',
+      leaderName: team.leaderName,
+      isPublished: team.isPublished,
+      groupNo,
+      slotNo,
+      poolName: item.poolName || poolLabelFromGroupNo(groupNo),
     });
   }
 

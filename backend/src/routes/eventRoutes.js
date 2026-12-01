@@ -5,6 +5,13 @@ import { requireAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { registrationSchema } from '../validators/schemas.js';
 import { processTeamRegistration } from '../services/registrationService.js';
+import {
+  DOMINATION_SERIES_SLUG,
+  ensureDominationSeriesEvent,
+  getEventTeamCards,
+  groupTeamCardsIntoPools,
+  serializeEvent,
+} from '../services/dominationService.js';
 import { isDatabaseConnected } from '../config/db.js';
 
 const router = Router();
@@ -49,25 +56,35 @@ router.get('/events/:slug', async (req, res, next) => {
       return res.status(404).json({ error: 'Event not found', dbConnected: false });
     }
 
-    const event = await Event.findOne({ slug: req.params.slug }).lean();
-    if (!event) {
-      return res.status(404).json({ error: 'Event not found' });
+    const eventDoc =
+      req.params.slug === DOMINATION_SERIES_SLUG
+        ? await ensureDominationSeriesEvent()
+        : await Event.findOne({ slug: req.params.slug });
+
+    if (!eventDoc || eventDoc.status === 'draft') {
+      return res.status(404).json({ error: 'Event not found', dbConnected: true });
     }
 
-    const approvedRegistrations = await Registration.find({
-      eventId: event._id,
+    const totalApprovedCount = await Registration.countDocuments({
+      eventId: eventDoc._id,
       status: 'approved',
-    })
-      .populate('teamId', 'name tag slug logoUrl region')
-      .sort({ slotNo: 1 })
-      .lean();
+    });
+
+    // Only expose published teams to public users
+    const publishedTeams = await getEventTeamCards(eventDoc._id, {
+      includeUnpublished: false,
+    });
+    const pools = eventDoc.poolsPublished
+      ? groupTeamCardsIntoPools(publishedTeams, { finalsSlots: 12 })
+      : [];
 
     return res.json({
+      dbConnected: true,
       event: {
-        ...event,
-        id: event._id.toString(),
-        approvedTeamsCount: approvedRegistrations.length,
-        teams: approvedRegistrations.map((r) => r.teamId).filter(Boolean),
+        ...serializeEvent(eventDoc),
+        approvedTeamsCount: totalApprovedCount,
+        teams: publishedTeams,
+        pools,
       },
     });
   } catch (error) {

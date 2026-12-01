@@ -1,30 +1,25 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import Link from 'next/link';
+import { Lock, Plus, Search } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
-
-interface AdminTeamItem {
-  id: string;
-  name: string;
-  tag: string;
-  region: string;
-  groupNo?: number | null;
-  seed?: number | null;
-  roster: Array<{ ign: string; ffUid: string; role: string; isSub?: boolean }>;
-}
+import { Team } from '@/lib/types';
+import { AdminTeamCard } from '@/components/admin/AdminTeamCard';
 
 export default function AdminTeamsPage() {
-  const [teams, setTeams] = useState<AdminTeamItem[]>([]);
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [filter, setFilter] = useState<'all' | 'draft' | 'published'>('all');
+  const [search, setSearch] = useState('');
+
   const [teamName, setTeamName] = useState('');
   const [teamTag, setTeamTag] = useState('');
   const [groupNo, setGroupNo] = useState(1);
-  const [leaderIgn, setLeaderIgn] = useState('');
-  const [leaderUid, setLeaderUid] = useState('');
+  const [leaderName, setLeaderName] = useState('');
   const [saving, setSaving] = useState(false);
 
   const load = () => {
-    apiFetch<{ teams: AdminTeamItem[] }>('/admin/teams')
+    apiFetch<{ teams: Team[] }>('/admin/teams')
       .then((res) => setTeams(res.teams || []))
       .catch(() => {});
   };
@@ -43,48 +38,71 @@ export default function AdminTeamsPage() {
           teamName,
           teamTag,
           groupNo: Number(groupNo),
-          leaderName: leaderIgn,
-          players: leaderIgn
-            ? [{ ign: leaderIgn, ffUid: leaderUid, role: 'IGL' }]
-            : [],
+          leaderName,
+          isPublished: false,
+          players: leaderName ? [{ ign: leaderName, ffUid: '', role: 'IGL' }] : [],
         }),
       });
       setTeamName('');
       setTeamTag('');
-      setLeaderIgn('');
-      setLeaderUid('');
+      setLeaderName('');
       load();
     } finally {
       setSaving(false);
     }
   };
 
-  // Group teams by Pool
-  const pools = teams.reduce<Record<string, AdminTeamItem[]>>((acc, t) => {
-    const g = t.groupNo || 1;
-    const label = `Pool ${String.fromCharCode(64 + ((g - 1) % 26) + 1)}`;
-    if (!acc[label]) acc[label] = [];
-    acc[label].push(t);
-    return acc;
-  }, {});
+  const visibleTeams = teams.filter((t) => {
+    if (filter === 'draft' && t.isPublished) return false;
+    if (filter === 'published' && !t.isPublished) return false;
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (
+      t.name.toLowerCase().includes(q) ||
+      t.tag.toLowerCase().includes(q) ||
+      (t.leaderName || '').toLowerCase().includes(q) ||
+      (t.roster || []).some(
+        (p) => p.ign.toLowerCase().includes(q) || p.ffUid.includes(search.trim())
+      )
+    );
+  });
+
+  const draftCount = teams.filter((t) => !t.isPublished).length;
+  const publishedCount = teams.filter((t) => t.isPublished).length;
 
   return (
-    <div>
-      <span className="sp-eyebrow">Manual Override &amp; Pools</span>
-      <h1 className="font-display mt-2 text-4xl text-white">
-        Teams &amp; Pools
-      </h1>
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span className="sp-eyebrow text-[#ffb020]">
+            <Lock className="h-3.5 w-3.5" />
+            Admin-Only Private Vault
+          </span>
+          <h1 className="font-heading mt-2 text-3xl text-[#f3dcdc] md:text-5xl">
+            TEAMS <span className="text-[var(--sp-red)]">VAULT</span>
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm text-[var(--sp-muted)]">
+            Live users only see cards marked <strong className="text-emerald-300">Live Public</strong>.
+            Admin draft cards remain hidden until you publish them.
+          </p>
+        </div>
 
-      <form
-        onSubmit={handleManualCreate}
-        className="sp-card mt-8 grid gap-4 p-6 md:grid-cols-6"
-      >
+        <Link
+          href="/admin/domination-series"
+          className="sp-clay-pill px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.18em]"
+        >
+          Manage Domination Series Teams &amp; Pools
+        </Link>
+      </div>
+
+      {/* Add Draft Team Card */}
+      <form onSubmit={handleManualCreate} className="sp-hud-glass grid gap-3 p-6 md:grid-cols-12">
         <input
           required
           value={teamName}
           onChange={(e) => setTeamName(e.target.value)}
           placeholder="Team Name *"
-          className="border border-[var(--sp-line)] bg-[var(--sp-black)] px-3 py-2 text-sm text-white md:col-span-2"
+          className="rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 text-sm text-white md:col-span-4"
         />
         <input
           required
@@ -92,7 +110,13 @@ export default function AdminTeamsPage() {
           value={teamTag}
           onChange={(e) => setTeamTag(e.target.value.toUpperCase())}
           placeholder="Tag *"
-          className="border border-[var(--sp-line)] bg-[var(--sp-black)] px-3 py-2 font-numeric text-sm uppercase text-white"
+          className="rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 font-numeric text-sm uppercase text-white md:col-span-2"
+        />
+        <input
+          value={leaderName}
+          onChange={(e) => setLeaderName(e.target.value)}
+          placeholder="Team Leader IGN"
+          className="rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 text-sm text-white md:col-span-3"
         />
         <input
           type="number"
@@ -100,70 +124,66 @@ export default function AdminTeamsPage() {
           value={groupNo}
           onChange={(e) => setGroupNo(Number(e.target.value) || 1)}
           placeholder="Pool #"
-          className="border border-[var(--sp-line)] bg-[var(--sp-black)] px-3 py-2 font-numeric text-sm text-white"
-        />
-        <input
-          value={leaderIgn}
-          onChange={(e) => setLeaderIgn(e.target.value)}
-          placeholder="Leader IGN"
-          className="border border-[var(--sp-line)] bg-[var(--sp-black)] px-3 py-2 text-sm text-white"
-        />
-        <input
-          value={leaderUid}
-          onChange={(e) => setLeaderUid(e.target.value)}
-          placeholder="Leader UID"
-          className="border border-[var(--sp-line)] bg-[var(--sp-black)] px-3 py-2 font-numeric text-sm text-white"
+          className="rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2.5 font-numeric text-sm text-white md:col-span-1"
         />
         <button
           type="submit"
           disabled={saving}
-          className="sp-btn-primary !py-2 md:col-span-6 sm:w-max"
+          className="sp-clay-pill px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.16em] cursor-pointer md:col-span-2 disabled:opacity-50"
         >
           <Plus className="h-4 w-4" />
-          {saving ? 'Adding...' : 'Manually Add Team to Pool'}
+          {saving ? 'Adding...' : 'Add Draft'}
         </button>
       </form>
 
-      <div className="mt-10 space-y-8">
-        {Object.entries(pools).map(([poolName, list]) => (
-          <div key={poolName}>
-            <div className="flex items-center justify-between border-b border-[var(--sp-line)] pb-2">
-              <h2 className="font-heading text-2xl text-white">{poolName}</h2>
-              <span className="font-numeric text-xs text-[var(--sp-red)]">
-                {list.length} Teams
-              </span>
-            </div>
+      {/* Filter & Search Bar */}
+      <div className="flex flex-col gap-4 border-b border-white/10 pb-5 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              { id: 'all', label: `All Teams (${teams.length})` },
+              { id: 'draft', label: `Private Drafts (${draftCount})` },
+              { id: 'published', label: `Live Public (${publishedCount})` },
+            ] as const
+          ).map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              onClick={() => setFilter(chip.id)}
+              className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-[0.16em] transition-all ${
+                filter === chip.id
+                  ? 'sp-clay-pill text-white'
+                  : 'border border-white/15 bg-white/[0.03] text-[var(--sp-muted)] hover:border-[var(--sp-red)] hover:text-white'
+              }`}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
 
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {list.map((t) => (
-                <div key={t.id} className="sp-card p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="font-numeric text-xs font-bold text-[var(--sp-red)]">
-                      [{t.tag}]
-                    </span>
-                    <span className="text-[11px] text-[var(--sp-muted)]">
-                      {t.region}
-                    </span>
-                  </div>
-                  <h3 className="font-heading mt-1 text-xl text-white">
-                    {t.name}
-                  </h3>
-                  {t.roster?.length > 0 && (
-                    <ul className="mt-3 space-y-1 border-t border-[var(--sp-line)] pt-2 text-xs text-[var(--sp-muted)]">
-                      {t.roster.map((p, idx) => (
-                        <li key={idx} className="flex justify-between">
-                          <span className="text-white">{p.ign}</span>
-                          <span className="font-numeric">{p.role} · {p.ffUid}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
+        <div className="relative w-full md:w-72">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sp-muted)]" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search team, leader, IGN or UID..."
+            className="w-full rounded-full border border-[var(--sp-red)]/30 bg-[#080607]/85 py-2 pl-10 pr-4 text-xs text-white placeholder:text-[var(--sp-muted)]"
+          />
+        </div>
       </div>
+
+      {visibleTeams.length === 0 ? (
+        <div className="sp-card p-10 text-center text-sm text-[var(--sp-muted)]">
+          No team cards match your filter.
+        </div>
+      ) : (
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {visibleTeams.map((team) => (
+            <AdminTeamCard key={team.id} team={team} onUpdated={load} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

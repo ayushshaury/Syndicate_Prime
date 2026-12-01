@@ -47,6 +47,17 @@ const teamSchema = new mongoose.Schema(
     },
     seed: { type: Number, default: null },
     groupNo: { type: Number, default: null },
+    leaderName: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 80,
+    },
+    isPublished: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     rosterLocked: { type: Boolean, default: false },
   },
   { timestamps: true }
@@ -86,6 +97,21 @@ const playerSchema = new mongoose.Schema(
     photoUrl: {
       type: String,
       default: '',
+    },
+    totalKills: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    totalDamage: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    matchesPlayed: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
   },
   { timestamps: true }

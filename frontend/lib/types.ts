@@ -16,6 +16,16 @@ export type EventStatus =
   | 'completed'
   | 'archived';
 
+export interface EventPool {
+  id: string;
+  groupNo?: number;
+  name: string;
+  squadCount: number;
+  advancingCount: number;
+  matchesCount: number;
+  teams: Team[];
+}
+
 export interface TournamentEvent {
   id: string;
   slug: string;
@@ -33,9 +43,31 @@ export interface TournamentEvent {
   maps?: string[];
   rules?: string;
   streamUrl?: string;
+  registrationUrl?: string;
   bannerUrl: string;
   featured?: boolean;
+  teamsPublished?: boolean;
+  poolsPublished?: boolean;
+  maxTeamsPerPool?: number;
+  scoringConfig?: {
+    killPoints?: number;
+    placementPoints?: Record<string, number>;
+    tieBreakers?: string[];
+  };
   teams?: Team[];
+  pools?: EventPool[];
+}
+
+export interface TeamMatchRecord {
+  matchNo: number;
+  day: number;
+  map: string;
+  stage?: string;
+  placement: number;
+  kills: number;
+  damage?: number;
+  points: number;
+  playerStats?: Array<{ ign: string; kills: number; damage?: number }>;
 }
 
 export interface Team {
@@ -45,7 +77,22 @@ export interface Team {
   slug: string;
   logoUrl?: string;
   region: string;
+  leaderName?: string;
+  isPublished?: boolean;
+  groupNo?: number | null;
+  slotNo?: number | null;
+  poolName?: string;
+  registrationId?: string;
+  registrationStatus?: string;
   roster?: Player[];
+  stats?: {
+    matchesPlayed: number;
+    booyahs: number;
+    totalKills: number;
+    totalDamage: number;
+    totalPoints: number;
+  };
+  recentMatches?: TeamMatchRecord[];
 }
 
 export interface Player {
@@ -55,6 +102,9 @@ export interface Player {
   role: 'IGL' | 'Rusher' | 'Support' | 'Sniper' | 'Flex';
   isSub?: boolean;
   photoUrl?: string;
+  totalKills?: number;
+  totalDamage?: number;
+  matchesPlayed?: number;
 }
 
 export interface LeaderboardRow {
@@ -69,7 +119,9 @@ export interface LeaderboardRow {
   placementPoints: number;
   killPoints: number;
   kills: number;
+  totalDamage?: number;
   totalPoints: number;
+  matchHistory?: TeamMatchRecord[];
 }
 
 export interface PollOption {

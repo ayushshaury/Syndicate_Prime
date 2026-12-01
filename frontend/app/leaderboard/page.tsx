@@ -10,8 +10,20 @@ import { apiFetch } from '@/lib/api';
 import { SAMPLE_LEADERBOARD } from '@/lib/sampleData';
 import { LeaderboardRow } from '@/lib/types';
 
+interface TopPlayer {
+  playerId: string;
+  ign: string;
+  teamName: string;
+  teamTag: string;
+  teamSlug: string;
+  kills: number;
+  damage: number;
+  matchesPlayed: number;
+}
+
 export default function LeaderboardPage() {
   const [rows, setRows] = useState<LeaderboardRow[]>(SAMPLE_LEADERBOARD);
+  const [topPlayers, setTopPlayers] = useState<TopPlayer[]>([]);
   const [eventTitle, setEventTitle] = useState('Crimson Clash Invitational');
   const [scope, setScope] = useState('overall');
   const [refreshing, setRefreshing] = useState(false);
@@ -22,11 +34,13 @@ export default function LeaderboardPage() {
       const res = await apiFetch<{
         event: { title: string } | null;
         rows: LeaderboardRow[];
+        topPlayers?: TopPlayer[];
         dbConnected: boolean;
       }>(`/leaderboard?scope=${selectedScope}`);
       if (res.dbConnected && res.event) {
         setEventTitle(res.event.title);
         setRows(res.rows);
+        setTopPlayers(res.topPlayers || []);
       }
     } catch {
       // keep sample preview
@@ -88,6 +102,33 @@ export default function LeaderboardPage() {
         <Scroll3DReveal delay={0.14} className="mt-8">
           <LeaderboardTable rows={rows} searchable />
         </Scroll3DReveal>
+
+        {topPlayers.length > 0 && (
+          <Scroll3DReveal delay={0.18} className="mt-12">
+            <h2 className="font-heading text-2xl text-white">
+              TOP <span className="text-[var(--sp-red)]">FRAGGERS</span>
+            </h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {topPlayers.slice(0, 5).map((p, idx) => (
+                <div key={p.playerId} className="sp-card sp-bracket-tl p-4">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-numeric font-bold text-[#ffb020]">
+                      #{idx + 1}
+                    </span>
+                    <span className="font-numeric text-[var(--sp-muted)]">
+                      [{p.teamTag}]
+                    </span>
+                  </div>
+                  <p className="mt-2 truncate font-bold text-white">{p.ign}</p>
+                  <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2 font-numeric text-xs">
+                    <span className="font-bold text-[var(--sp-red)]">{p.kills} Kills</span>
+                    <span className="text-[var(--sp-muted)]">{p.damage} DMG</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Scroll3DReveal>
+        )}
       </div>
     </PageShell>
   );

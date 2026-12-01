@@ -14,4 +14,6 @@ export const env = {
     .filter(Boolean),
   adminSeedEmail: process.env.ADMIN_SEED_EMAIL || 'admin@syndicateprime.gg',
   adminSeedPassword: process.env.ADMIN_SEED_PASSWORD || 'ChangeThisAdminPassword123!',
+  pythonBin: process.env.PYTHON_BIN || '',
+  paddleOcrLang: process.env.PADDLE_OCR_LANG || 'en',
 };

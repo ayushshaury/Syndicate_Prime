@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { Team, TeamMember } from '../models/Team.js';
+import { MatchResult } from '../models/Match.js';
 import { isDatabaseConnected } from '../config/db.js';
 
 const router = Router();
@@ -11,7 +12,7 @@ router.get('/teams', async (req, res, next) => {
     }
 
     const { search } = req.query;
-    const filter = {};
+    const filter = { isPublished: true };
     if (search) {
       filter.$or = [
         { name: { $regex: String(search), $options: 'i' } },
@@ -19,9 +20,9 @@ router.get('/teams', async (req, res, next) => {
       ];
     }
 
-    const teams = await Team.find(filter).sort({ createdAt: -1 }).limit(100).lean();
+    const teams = await Team.find(filter).sort({ groupNo: 1, seed: 1, createdAt: -1 }).limit(100).lean();
     return res.json({
-      teams: teams.map((t) => ({ ...t, id: t._id.toString() })),
+      teams: teams.map((t) => ({ ...t, id: t._id.toString(), isPublished: true })),
       dbConnected: true,
     });
   } catch (error) {
@@ -35,19 +36,52 @@ router.get('/teams/:slug', async (req, res, next) => {
       return res.status(404).json({ error: 'Team not found', dbConnected: false });
     }
 
-    const team = await Team.findOne({ slug: req.params.slug }).lean();
+    const team = await Team.findOne({ slug: req.params.slug, isPublished: true }).lean();
     if (!team) {
       return res.status(404).json({ error: 'Team not found' });
     }
 
     const members = await TeamMember.find({ teamId: team._id })
-      .populate('playerId', 'ign ffUid role photoUrl')
+      .populate('playerId', 'ign ffUid role photoUrl totalKills totalDamage matchesPlayed')
       .lean();
+
+    const teamResults = await MatchResult.find({ teamId: team._id })
+      .populate('matchId', 'day matchNo map stage status')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const publishedResults = teamResults.filter(
+      (r) => r.matchId && r.matchId.status === 'published'
+    );
+
+    const teamStats = publishedResults.reduce(
+      (acc, r) => {
+        acc.matchesPlayed += 1;
+        if (r.placement === 1) acc.booyahs += 1;
+        acc.totalKills += r.kills || 0;
+        acc.totalDamage += r.damage || 0;
+        acc.totalPoints += r.points || 0;
+        return acc;
+      },
+      { matchesPlayed: 0, booyahs: 0, totalKills: 0, totalDamage: 0, totalPoints: 0 }
+    );
 
     return res.json({
       team: {
         ...team,
         id: team._id.toString(),
+        stats: teamStats,
+        recentMatches: publishedResults.map((r) => ({
+          matchNo: r.matchId.matchNo,
+          day: r.matchId.day,
+          map: r.matchId.map,
+          stage: r.matchId.stage,
+          placement: r.placement,
+          kills: r.kills || 0,
+          damage: r.damage || 0,
+          points: r.points || 0,
+          playerStats: r.playerStats || [],
+        })),
         roster: members
           .filter((m) => m.playerId)
           .map((m) => ({
@@ -57,6 +91,9 @@ router.get('/teams/:slug', async (req, res, next) => {
             role: m.role || m.playerId.role,
             isSub: m.isSub,
             photoUrl: m.playerId.photoUrl,
+            totalKills: m.playerId.totalKills || 0,
+            totalDamage: m.playerId.totalDamage || 0,
+            matchesPlayed: m.playerId.matchesPlayed || 0,
           })),
       },
     });

@@ -14,9 +14,11 @@ export default function AboutPage() {
             ABOUT <span className="text-[var(--sp-red)]">SYNDICATE PRIME</span>
           </h1>
           <p className="mt-6 text-base leading-relaxed text-[var(--sp-muted)]">
-            Syndicate Prime is an independent Free Fire esports tournament organiser
-            committed to zero-entry-fee competition, transparent scoring, and fast
-            mobile-first experiences for squads everywhere.
+            Syndicate Prime is a student-driven esports organization formed by BIT Sindri
+            students—with the vision of creating a competitive yet fair Free Fire esports
+            platform for all. Built on transparency, integrity, and equal opportunity, this
+            initiative is by us, for us, designed to give new talent a genuine stage to
+            compete and rise.
           </p>
         </Scroll3DReveal>
 

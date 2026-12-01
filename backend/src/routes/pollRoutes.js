@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { Poll, PollOption, PollVote } from '../models/Poll.js';
+import { Event } from '../models/Event.js';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { votePollSchema } from '../validators/schemas.js';
@@ -13,7 +14,17 @@ router.get('/polls', optionalAuth, async (req, res, next) => {
       return res.json({ polls: [], dbConnected: false });
     }
 
-    const polls = await Poll.find().sort({ pinned: -1, createdAt: -1 }).lean();
+    const { eventSlug } = req.query;
+    const pollFilter = {};
+    if (eventSlug) {
+      const event = await Event.findOne({ slug: String(eventSlug) }).lean();
+      if (!event) {
+        return res.json({ polls: [], dbConnected: true });
+      }
+      pollFilter.eventId = event._id;
+    }
+
+    const polls = await Poll.find(pollFilter).sort({ pinned: -1, createdAt: -1 }).lean();
     const pollIds = polls.map((p) => p._id);
 
     const options = await PollOption.find({ pollId: { $in: pollIds } }).lean();

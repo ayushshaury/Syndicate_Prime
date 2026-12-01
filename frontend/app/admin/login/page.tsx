@@ -2,9 +2,10 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Shield } from 'lucide-react';
+import { ArrowRight, Shield } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
+import { PageShell } from '@/components/PageShell';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -24,7 +25,7 @@ export default function AdminLoginPage() {
         body: JSON.stringify({ email, password }),
       });
       await refreshUser();
-      router.push('/admin');
+      router.push('/admin/domination-series');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Admin login failed');
     } finally {
@@ -33,54 +34,66 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="sp-container max-w-md py-20">
-      <div className="sp-card border-[var(--sp-red)]/50 p-8">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--sp-red)]">
-          <Shield className="h-4 w-4" />
-          <span>Restricted Access</span>
+    <PageShell>
+      <div className="sp-container flex min-h-[calc(100vh-8rem)] max-w-lg items-center justify-center py-16">
+        <div className="sp-hud-glass w-full p-8 md:p-10">
+          <div className="sp-eyebrow text-[#ffb020]">
+            <Shield className="h-4 w-4 text-[var(--sp-red)]" />
+            <span>00 // Command Authorization</span>
+          </div>
+          <h1 className="font-heading mt-3 text-3xl text-[#f3dcdc] md:text-4xl">
+            ADMIN <span className="text-[var(--sp-red)]">SIGN IN</span>
+          </h1>
+          <p className="mt-2 text-sm text-[var(--sp-muted)]">
+            Protected operator access for Syndicate Prime event operations, rosters, pools, and OCR scoring.
+          </p>
+
+          <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-[0.18em] text-[#ffb020]">
+                Admin Email
+              </label>
+              <input
+                required
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="admin@syndicateprime.gg"
+                className="mt-2 w-full rounded-lg border border-[var(--sp-red)]/30 bg-[#080607]/85 px-4 py-3 text-sm text-white placeholder:text-[var(--sp-muted)] focus:border-[var(--sp-red)]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-[0.18em] text-[#ffb020]">
+                Password
+              </label>
+              <input
+                required
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••••••"
+                className="mt-2 w-full rounded-lg border border-[var(--sp-red)]/30 bg-[#080607]/85 px-4 py-3 text-sm text-white placeholder:text-[var(--sp-muted)] focus:border-[var(--sp-red)]"
+              />
+            </div>
+
+            {error && (
+              <div className="rounded-lg border border-[var(--sp-red)]/60 bg-[var(--sp-red)]/10 px-4 py-2.5 text-xs font-semibold text-[var(--sp-red)]">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="sp-clay-pill w-full py-3 text-xs font-bold uppercase tracking-[0.2em] cursor-pointer disabled:opacity-50"
+            >
+              {loading ? 'Authenticating...' : 'Enter Command Deck'}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </form>
         </div>
-        <h1 className="font-display mt-2 text-4xl text-white">Admin Sign In</h1>
-        <p className="mt-2 text-sm text-[var(--sp-muted)]">
-          Separate operator authentication for Syndicate Prime staff.
-        </p>
-
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[var(--sp-muted)]">
-              Admin Email
-            </label>
-            <input
-              required
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1.5 w-full border border-[var(--sp-line)] bg-[var(--sp-black)] px-3.5 py-2.5 text-sm text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[var(--sp-muted)]">
-              Password
-            </label>
-            <input
-              required
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1.5 w-full border border-[var(--sp-line)] bg-[var(--sp-black)] px-3.5 py-2.5 text-sm text-white"
-            />
-          </div>
-
-          {error && <p className="text-xs text-[var(--sp-red)]">{error}</p>}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="sp-btn-primary w-full disabled:opacity-50"
-          >
-            {loading ? 'Authenticating...' : 'Enter Control Panel'}
-          </button>
-        </form>
       </div>
-    </div>
+    </PageShell>
   );
 }

@@ -5,18 +5,35 @@ import { validateBody } from '../middleware/validate.js';
 import { createEventSchema, createPollSchema } from '../validators/schemas.js';
 import { Event } from '../models/Event.js';
 import { Registration } from '../models/Registration.js';
-import { Team, TeamMember } from '../models/Team.js';
-import { Match, MatchResult } from '../models/Match.js';
+import { Team, Player, TeamMember } from '../models/Team.js';
+import { Match, MatchResult, LeaderboardSnapshot } from '../models/Match.js';
 import { Poll, PollOption, PollVote } from '../models/Poll.js';
 import { AuditLog } from '../models/Announcement.js';
 import { recordAudit } from '../services/auditService.js';
-import { calculateMatchScore, recomputeEventLeaderboard } from '../services/scoringService.js';
+import {
+  calculateMatchScore,
+  computeEventTopPlayers,
+  recomputeEventLeaderboard,
+  recomputePlayerCareerStats,
+} from '../services/scoringService.js';
+import {
+  analyzeMatchScreenshot,
+  getOcrStatus,
+} from '../services/screenshotAnalysisService.js';
 import { parseExcelBuffer, commitImportedTeams } from '../services/importService.js';
-import { slugify } from '../utils/slugify.js';
+import {
+  DOMINATION_SERIES_SLUG,
+  ensureDominationSeriesEvent,
+  getEventTeamCards,
+  groupTeamCardsIntoPools,
+  poolLabelFromGroupNo,
+  serializeEvent,
+} from '../services/dominationService.js';
+import { normalizeTeamName, slugify } from '../utils/slugify.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: 10 * 1024 * 1024 },
 });
 
 const router = Router();
@@ -65,8 +82,99 @@ router.get('/dashboard', async (_req, res, next) => {
 
 router.get('/events', async (_req, res, next) => {
   try {
+    await ensureDominationSeriesEvent();
     const events = await Event.find().sort({ createdAt: -1 }).lean();
-    return res.json({ events });
+    return res.json({ events: events.map(serializeEvent) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+async function buildEventWorkspaceResponse(eventDoc) {
+  const event = serializeEvent(eventDoc);
+  const teams = await getEventTeamCards(eventDoc._id, { includeUnpublished: true });
+  const pools = groupTeamCardsIntoPools(teams, { finalsSlots: 12 });
+
+  const matches = await Match.find({ eventId: eventDoc._id })
+    .sort({ day: 1, matchNo: 1 })
+    .lean();
+  const matchIds = matches.map((m) => m._id);
+  const allResults = await MatchResult.find({ matchId: { $in: matchIds } }).lean();
+
+  const [snapOverall, snapDay1, snapDay2, topPlayers, eventPolls] = await Promise.all([
+    LeaderboardSnapshot.findOne({ eventId: eventDoc._id, scope: 'overall' }).lean(),
+    LeaderboardSnapshot.findOne({ eventId: eventDoc._id, scope: 'day-1' }).lean(),
+    LeaderboardSnapshot.findOne({ eventId: eventDoc._id, scope: 'day-2' }).lean(),
+    computeEventTopPlayers(eventDoc._id, 'overall', 10),
+    Poll.find({ eventId: eventDoc._id }).sort({ pinned: -1, createdAt: -1 }).lean(),
+  ]);
+
+  const pollIds = eventPolls.map((p) => p._id);
+  const pollOptions = await PollOption.find({ pollId: { $in: pollIds } }).lean();
+
+  const polls = eventPolls.map((p) => {
+    const pid = p._id.toString();
+    const opts = pollOptions.filter((o) => o.pollId.toString() === pid);
+    const totalVotes = opts.reduce((s, o) => s + (o.votesCount || 0), 0);
+    return {
+      ...p,
+      id: pid,
+      totalVotes,
+      isClosed: Boolean(p.closedEarly || new Date(p.endsAt) < new Date()),
+      options: opts.map((o) => ({
+        id: o._id.toString(),
+        label: o.label,
+        votesCount: o.votesCount || 0,
+        percentage: totalVotes > 0 ? Math.round(((o.votesCount || 0) / totalVotes) * 100) : 0,
+      })),
+    };
+  });
+
+  return {
+    event,
+    teams,
+    pools,
+    matches: matches.map((m) => ({
+      ...m,
+      id: m._id.toString(),
+      results: allResults
+        .filter((r) => r.matchId.toString() === m._id.toString())
+        .map((r) => ({ ...r, id: r._id.toString(), teamId: r.teamId.toString() })),
+    })),
+    snapshots: {
+      overall: snapOverall?.rows || [],
+      day1: snapDay1?.rows || [],
+      day2: snapDay2?.rows || [],
+    },
+    topPlayers,
+    polls,
+  };
+}
+
+router.get('/events/by-slug/:slug/workspace', async (req, res, next) => {
+  try {
+    let eventDoc =
+      req.params.slug === DOMINATION_SERIES_SLUG
+        ? await ensureDominationSeriesEvent()
+        : await Event.findOne({ slug: req.params.slug });
+    if (!eventDoc) {
+      return res.status(404).json({ error: 'Event not found' });
+    }
+    const workspace = await buildEventWorkspaceResponse(eventDoc);
+    return res.json(workspace);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/events/:eventId/workspace', async (req, res, next) => {
+  try {
+    const eventDoc = await Event.findById(req.params.eventId);
+    if (!eventDoc) {
+      return res.status(404).json({ error: 'Event not found' });
+    }
+    const workspace = await buildEventWorkspaceResponse(eventDoc);
+    return res.json(workspace);
   } catch (error) {
     next(error);
   }
@@ -94,7 +202,7 @@ router.post('/events', validateBody(createEventSchema), async (req, res, next) =
       after: { title: event.title, slug: event.slug, status: event.status },
     });
 
-    return res.status(201).json({ event });
+    return res.status(201).json({ event: serializeEvent(event) });
   } catch (error) {
     next(error);
   }
@@ -107,8 +215,20 @@ router.patch('/events/:id', async (req, res, next) => {
       return res.status(404).json({ error: 'Event not found' });
     }
     const before = { status: event.status, title: event.title };
-    Object.assign(event, req.body);
+    const payload = { ...req.body };
+    if (payload.startsAt) payload.startsAt = new Date(payload.startsAt);
+    if (payload.endsAt) payload.endsAt = new Date(payload.endsAt);
+
+    Object.assign(event, payload);
     await event.save();
+
+    if (req.body.scoringConfig) {
+      await Promise.all([
+        recomputeEventLeaderboard(event._id, 'overall'),
+        recomputeEventLeaderboard(event._id, 'day-1'),
+        recomputeEventLeaderboard(event._id, 'day-2'),
+      ]);
+    }
 
     await recordAudit({
       actorId: req.user._id,
@@ -116,10 +236,222 @@ router.patch('/events/:id', async (req, res, next) => {
       entity: 'Event',
       entityId: event._id,
       before,
-      after: { status: event.status, title: event.title },
+      after: {
+        status: event.status,
+        title: event.title,
+        teamsPublished: event.teamsPublished,
+        poolsPublished: event.poolsPublished,
+      },
     });
 
-    return res.json({ event });
+    return res.json({ event: serializeEvent(event) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/events/:eventId/teams/publish', async (req, res, next) => {
+  try {
+    const event = await Event.findById(req.params.eventId);
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+
+    const { isPublished = true, teamIds } = req.body;
+    const regs = await Registration.find({ eventId: event._id }).select('teamId').lean();
+    const eventTeamIds = regs.map((r) => r.teamId).filter(Boolean);
+
+    const targetIds =
+      Array.isArray(teamIds) && teamIds.length > 0 ? teamIds : eventTeamIds;
+
+    if (targetIds.length > 0) {
+      await Team.updateMany(
+        { _id: { $in: targetIds } },
+        { $set: { isPublished: Boolean(isPublished) } }
+      );
+    }
+
+    const publishedCount = await Team.countDocuments({
+      _id: { $in: eventTeamIds },
+      isPublished: true,
+    });
+    event.teamsPublished = publishedCount > 0;
+    await event.save();
+
+    await recordAudit({
+      actorId: req.user._id,
+      action: isPublished ? 'PUBLISH_EVENT_TEAMS' : 'UNPUBLISH_EVENT_TEAMS',
+      entity: 'Event',
+      entityId: event._id,
+      after: { isPublished: Boolean(isPublished), count: targetIds.length, publishedCount },
+    });
+
+    const teams = await getEventTeamCards(event._id, { includeUnpublished: true });
+    return res.json({
+      event: serializeEvent(event),
+      teams,
+      publishedCount,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/events/:eventId/pools/allocate', async (req, res, next) => {
+  try {
+    const event = await Event.findById(req.params.eventId);
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+
+    const {
+      mode = 'randomize',
+      teamsPerPool = event.maxTeamsPerPool || 12,
+      poolCount: requestedPoolCount,
+      assignments,
+    } = req.body;
+
+    const regs = await Registration.find({
+      eventId: event._id,
+      status: { $in: ['approved', 'pending', 'waitlist'] },
+    })
+      .populate('teamId')
+      .sort({ groupNo: 1, slotNo: 1, createdAt: 1 })
+      .lean();
+
+    if (regs.length === 0) {
+      return res.status(400).json({ error: 'No registered teams found for this event.' });
+    }
+
+    if (mode === 'manual' && Array.isArray(assignments) && assignments.length > 0) {
+      const slotCounters = new Map();
+      await Promise.all(
+        assignments.map(async (item) => {
+          const groupNo = Math.max(1, Number(item.groupNo) || 1);
+          const nextSlot = (slotCounters.get(groupNo) || 0) + 1;
+          slotCounters.set(groupNo, nextSlot);
+          const slotNo = Number(item.slotNo) || nextSlot;
+          const poolName = poolLabelFromGroupNo(groupNo);
+
+          await Promise.all([
+            Registration.findOneAndUpdate(
+              { eventId: event._id, teamId: item.teamId },
+              {
+                $set: {
+                  groupNo,
+                  slotNo,
+                  'answers.poolName': poolName,
+                },
+              }
+            ),
+            Team.findByIdAndUpdate(item.teamId, {
+              $set: { groupNo, seed: slotNo },
+            }),
+          ]);
+        })
+      );
+    } else {
+      const ordered = regs.filter((r) => r.teamId).slice();
+      if (mode === 'randomize') {
+        for (let i = ordered.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
+        }
+      }
+
+      const maxPerPool = Math.max(2, Number(teamsPerPool) || 12);
+      const poolCount = requestedPoolCount
+        ? Math.max(1, Number(requestedPoolCount))
+        : Math.max(1, Math.ceil(ordered.length / maxPerPool));
+
+      const baseSize = Math.floor(ordered.length / poolCount);
+      const extraSize = ordered.length % poolCount;
+
+      let cursor = 0;
+      const updates = [];
+      for (let p = 0; p < poolCount; p += 1) {
+        const size = baseSize + (p < extraSize ? 1 : 0);
+        const groupNo = p + 1;
+        const poolName = poolLabelFromGroupNo(groupNo);
+        for (let s = 0; s < size; s += 1) {
+          const reg = ordered[cursor];
+          cursor += 1;
+          if (!reg) break;
+          const slotNo = s + 1;
+          updates.push(
+            Registration.findByIdAndUpdate(reg._id, {
+              $set: {
+                groupNo,
+                slotNo,
+                'answers.poolName': poolName,
+              },
+            }),
+            Team.findByIdAndUpdate(reg.teamId._id, {
+              $set: { groupNo, seed: slotNo },
+            })
+          );
+        }
+      }
+      await Promise.all(updates);
+      event.maxTeamsPerPool = maxPerPool;
+      await event.save();
+    }
+
+    await recordAudit({
+      actorId: req.user._id,
+      action: mode === 'randomize' ? 'RANDOMIZE_EVENT_POOLS' : 'MANUAL_UPDATE_EVENT_POOLS',
+      entity: 'Event',
+      entityId: event._id,
+      after: { mode, teamCount: regs.length },
+    });
+
+    const teams = await getEventTeamCards(event._id, { includeUnpublished: true });
+    const pools = groupTeamCardsIntoPools(teams, { finalsSlots: 12 });
+    return res.json({
+      event: serializeEvent(event),
+      teams,
+      pools,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/events/:eventId/pools/publish', async (req, res, next) => {
+  try {
+    const event = await Event.findById(req.params.eventId);
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+
+    const { poolsPublished = true } = req.body;
+    event.poolsPublished = Boolean(poolsPublished);
+    await event.save();
+
+    await recordAudit({
+      actorId: req.user._id,
+      action: event.poolsPublished ? 'PUBLISH_EVENT_POOLS' : 'UNPUBLISH_EVENT_POOLS',
+      entity: 'Event',
+      entityId: event._id,
+      after: { poolsPublished: event.poolsPublished },
+    });
+
+    return res.json({ event: serializeEvent(event) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/events/:eventId/leaderboard/recompute', async (req, res, next) => {
+  try {
+    const event = await Event.findById(req.params.eventId);
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+
+    const [overall, day1, day2, topPlayers] = await Promise.all([
+      recomputeEventLeaderboard(event._id, 'overall'),
+      recomputeEventLeaderboard(event._id, 'day-1'),
+      recomputeEventLeaderboard(event._id, 'day-2'),
+      computeEventTopPlayers(event._id, 'overall', 10),
+    ]);
+
+    return res.json({
+      snapshots: { overall, day1, day2 },
+      topPlayers,
+    });
   } catch (error) {
     next(error);
   }
@@ -189,18 +521,235 @@ router.post('/registrations/:id/decision', async (req, res, next) => {
   }
 });
 
+router.get('/events/:eventId/matches', async (req, res, next) => {
+  try {
+    const event = await Event.findById(req.params.eventId).lean();
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+
+    const matches = await Match.find({ eventId: event._id })
+      .sort({ day: 1, matchNo: 1 })
+      .lean();
+
+    const matchIds = matches.map((m) => m._id);
+    const allResults = await MatchResult.find({ matchId: { $in: matchIds } }).lean();
+
+    let teams = await getEventTeamCards(event._id, { includeUnpublished: true });
+    if (teams.length === 0) {
+      const allTeams = await Team.find().sort({ groupNo: 1, seed: 1, createdAt: -1 }).lean();
+      const teamIds = allTeams.map((t) => t._id);
+      const members = await TeamMember.find({ teamId: { $in: teamIds } })
+        .populate('playerId', 'ign ffUid role totalKills totalDamage matchesPlayed')
+        .lean();
+      const rosterMap = new Map();
+      for (const m of members) {
+        if (!m.playerId) continue;
+        const tid = m.teamId.toString();
+        if (!rosterMap.has(tid)) rosterMap.set(tid, []);
+        rosterMap.get(tid).push({
+          id: m.playerId._id.toString(),
+          ign: m.playerId.ign,
+          ffUid: m.playerId.ffUid,
+          role: m.role || m.playerId.role,
+          isSub: m.isSub,
+          totalKills: m.playerId.totalKills || 0,
+          totalDamage: m.playerId.totalDamage || 0,
+          matchesPlayed: m.playerId.matchesPlayed || 0,
+        });
+      }
+      teams = allTeams.map((t) => ({
+        id: t._id.toString(),
+        name: t.name,
+        tag: t.tag,
+        slug: t.slug,
+        region: t.region,
+        leaderName: t.leaderName || '',
+        isPublished: Boolean(t.isPublished),
+        groupNo: t.groupNo || 1,
+        poolName: poolLabelFromGroupNo(t.groupNo || 1),
+        roster: rosterMap.get(t._id.toString()) || [],
+      }));
+    }
+
+    return res.json({
+      event: serializeEvent(event),
+      matches: matches.map((m) => ({
+        ...m,
+        id: m._id.toString(),
+        results: allResults
+          .filter((r) => r.matchId.toString() === m._id.toString())
+          .map((r) => ({ ...r, id: r._id.toString(), teamId: r.teamId.toString() })),
+      })),
+      teams,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post('/matches', async (req, res, next) => {
   try {
-    const { eventId, stage, day, matchNo, map } = req.body;
-    const match = await Match.create({ eventId, stage, day, matchNo, map });
+    const { eventId, stage, day, matchNo, map, groupNo = null } = req.body;
+    const existing = await Match.findOne({ eventId, day: Number(day) || 1, matchNo: Number(matchNo) || 1 });
+    if (existing) {
+      return res.json({ match: { ...existing.toObject(), id: existing._id.toString() } });
+    }
+    const match = await Match.create({
+      eventId,
+      stage,
+      day,
+      matchNo,
+      map,
+      groupNo: groupNo ? Number(groupNo) : null,
+    });
     await recordAudit({
       actorId: req.user._id,
       action: 'CREATE_MATCH',
       entity: 'Match',
       entityId: match._id,
-      after: { eventId, day, matchNo, map },
+      after: { eventId, day, matchNo, map, groupNo },
     });
-    return res.status(201).json({ match });
+    return res.status(201).json({ match: { ...match.toObject(), id: match._id.toString() } });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/matches/ocr-status', (_req, res) => {
+  res.json(getOcrStatus());
+});
+
+router.post('/matches/analyze-screenshot', upload.single('screenshot'), async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'Please attach a match screenshot image.' });
+    }
+    const { teamId } = req.body;
+    let roster = [];
+    let teamName = req.body.teamName || '';
+    let teamTag = req.body.teamTag || '';
+
+    if (teamId) {
+      const team = await Team.findById(teamId).lean();
+      if (team) {
+        teamName = team.name;
+        teamTag = team.tag;
+        const members = await TeamMember.find({ teamId: team._id })
+          .populate('playerId', 'ign ffUid role')
+          .lean();
+        roster = members
+          .filter((m) => m.playerId)
+          .map((m) => ({
+            id: m.playerId._id.toString(),
+            ign: m.playerId.ign,
+            ffUid: m.playerId.ffUid,
+            role: m.role || m.playerId.role,
+          }));
+      }
+    }
+
+    const analysis = await analyzeMatchScreenshot({
+      buffer: req.file.buffer,
+      mimeType: req.file.mimetype,
+      roster,
+      teamName,
+      teamTag,
+    });
+
+    return res.json(analysis);
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({ error: error.message });
+    }
+    next(error);
+  }
+});
+
+router.post('/matches/:id/team-result', async (req, res, next) => {
+  try {
+    const match = await Match.findById(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+
+    const event = await Event.findById(match.eventId);
+    const {
+      teamId,
+      placement,
+      kills,
+      damage = 0,
+      playerStats = [],
+      proofUrl = '',
+      autoPublish = true,
+    } = req.body;
+
+    if (!teamId || !placement) {
+      return res.status(400).json({ error: 'teamId and placement are required.' });
+    }
+
+    const normalizedPlayers = Array.isArray(playerStats)
+      ? playerStats.map((ps) => ({
+          playerId: ps.playerId || null,
+          ign: ps.ign || '',
+          ffUid: ps.ffUid || '',
+          kills: Math.max(0, Number(ps.kills || 0)),
+          damage: Math.max(0, Number(ps.damage || 0)),
+        }))
+      : [];
+
+    const playerKillSum = normalizedPlayers.reduce((s, p) => s + p.kills, 0);
+    const playerDamageSum = normalizedPlayers.reduce((s, p) => s + p.damage, 0);
+    const finalKills = Math.max(Number(kills ?? 0), playerKillSum);
+    const finalDamage = Math.max(Number(damage ?? 0), playerDamageSum);
+
+    const scores = calculateMatchScore(placement, finalKills, event?.scoringConfig);
+
+    const result = await MatchResult.findOneAndUpdate(
+      { matchId: match._id, teamId },
+      {
+        matchId: match._id,
+        teamId,
+        placement: Number(placement),
+        kills: finalKills,
+        damage: finalDamage,
+        placementPoints: scores.placementPoints,
+        killPoints: scores.killPoints,
+        points: scores.totalPoints,
+        playerStats: normalizedPlayers,
+        proofUrl,
+      },
+      { upsert: true, new: true }
+    );
+
+    if (autoPublish && match.status !== 'published') {
+      match.status = 'published';
+      match.publishedAt = new Date();
+      await match.save();
+    }
+
+    const playerIds = normalizedPlayers.map((p) => p.playerId).filter(Boolean);
+    await recomputePlayerCareerStats(playerIds);
+
+    const rows = await recomputeEventLeaderboard(match.eventId, 'overall');
+    await recomputeEventLeaderboard(match.eventId, `day-${match.day}`);
+
+    await recordAudit({
+      actorId: req.user._id,
+      action: 'SAVE_TEAM_MATCH_RESULT',
+      entity: 'MatchResult',
+      entityId: result._id,
+      after: {
+        matchId: match._id,
+        teamId,
+        placement: Number(placement),
+        kills: finalKills,
+        damage: finalDamage,
+        points: scores.totalPoints,
+      },
+    });
+
+    return res.json({
+      result,
+      match,
+      leaderboardRows: rows.length,
+    });
   } catch (error) {
     next(error);
   }
@@ -222,23 +771,49 @@ router.put('/matches/:id/results', async (req, res, next) => {
       return res.status(400).json({ error: 'Placements must be unique within a match.' });
     }
 
+    const affectedPlayerIds = [];
     for (const r of results) {
-      const scores = calculateMatchScore(r.placement, r.kills, event?.scoringConfig);
+      const normalizedPlayers = Array.isArray(r.playerStats)
+        ? r.playerStats.map((ps) => {
+            if (ps.playerId) affectedPlayerIds.push(ps.playerId);
+            return {
+              playerId: ps.playerId || null,
+              ign: ps.ign || '',
+              ffUid: ps.ffUid || '',
+              kills: Math.max(0, Number(ps.kills || 0)),
+              damage: Math.max(0, Number(ps.damage || 0)),
+            };
+          })
+        : [];
+      const finalKills = Math.max(
+        Number(r.kills || 0),
+        normalizedPlayers.reduce((s, p) => s + p.kills, 0)
+      );
+      const finalDamage = Math.max(
+        Number(r.damage || 0),
+        normalizedPlayers.reduce((s, p) => s + p.damage, 0)
+      );
+
+      const scores = calculateMatchScore(r.placement, finalKills, event?.scoringConfig);
       await MatchResult.findOneAndUpdate(
         { matchId: match._id, teamId: r.teamId },
         {
           matchId: match._id,
           teamId: r.teamId,
           placement: Number(r.placement),
-          kills: Number(r.kills || 0),
+          kills: finalKills,
+          damage: finalDamage,
           placementPoints: scores.placementPoints,
           killPoints: scores.killPoints,
           points: scores.totalPoints,
+          playerStats: normalizedPlayers,
           proofUrl: r.proofUrl || '',
         },
         { upsert: true, new: true }
       );
     }
+
+    await recomputePlayerCareerStats(affectedPlayerIds);
 
     await recordAudit({
       actorId: req.user._id,
@@ -356,7 +931,7 @@ router.post('/forms/import', upload.single('file'), async (req, res, next) => {
 
 router.post('/forms/import/commit', async (req, res, next) => {
   try {
-    const { eventId, teams, createPredictionPoll } = req.body;
+    const { eventId, teams, createPredictionPoll, publishImmediately = false } = req.body;
     if (!Array.isArray(teams) || teams.length === 0) {
       return res.status(400).json({ error: 'No teams provided to commit.' });
     }
@@ -367,7 +942,14 @@ router.post('/forms/import/commit', async (req, res, next) => {
       adminUser: req.user,
       teams,
       createPredictionPoll: Boolean(createPredictionPoll),
+      publishImmediately: Boolean(publishImmediately),
+      replaceRoster: true,
     });
+
+    if (event && publishImmediately) {
+      event.teamsPublished = true;
+      await event.save();
+    }
 
     await recordAudit({
       actorId: req.user._id,
@@ -376,6 +958,7 @@ router.post('/forms/import/commit', async (req, res, next) => {
       entityId: event?._id || '',
       after: {
         importedCount: result.created.length,
+        publishImmediately: Boolean(publishImmediately),
         createdPoll: result.createdPoll,
       },
     });
@@ -386,11 +969,17 @@ router.post('/forms/import/commit', async (req, res, next) => {
   }
 });
 
-router.get('/teams', async (_req, res, next) => {
+router.get('/teams', async (req, res, next) => {
   try {
+    const { eventId } = req.query;
+    if (eventId) {
+      const teams = await getEventTeamCards(eventId, { includeUnpublished: true });
+      return res.json({ teams });
+    }
+
     const teams = await Team.find().sort({ groupNo: 1, seed: 1, createdAt: -1 }).lean();
     const members = await TeamMember.find()
-      .populate('playerId', 'ign ffUid role')
+      .populate('playerId', 'ign ffUid role totalKills totalDamage matchesPlayed')
       .lean();
 
     const rosterMap = new Map();
@@ -399,10 +988,14 @@ router.get('/teams', async (_req, res, next) => {
       const tid = m.teamId.toString();
       if (!rosterMap.has(tid)) rosterMap.set(tid, []);
       rosterMap.get(tid).push({
+        id: m.playerId._id.toString(),
         ign: m.playerId.ign,
         ffUid: m.playerId.ffUid,
         role: m.role || m.playerId.role,
-        isSub: m.isSub,
+        isSub: Boolean(m.isSub),
+        totalKills: m.playerId.totalKills || 0,
+        totalDamage: m.playerId.totalDamage || 0,
+        matchesPlayed: m.playerId.matchesPlayed || 0,
       });
     }
 
@@ -410,6 +1003,9 @@ router.get('/teams', async (_req, res, next) => {
       teams: teams.map((t) => ({
         ...t,
         id: t._id.toString(),
+        leaderName: t.leaderName || rosterMap.get(t._id.toString())?.[0]?.ign || '',
+        isPublished: Boolean(t.isPublished),
+        poolName: poolLabelFromGroupNo(t.groupNo || 1),
         roster: rosterMap.get(t._id.toString()) || [],
       })),
     });
@@ -420,7 +1016,17 @@ router.get('/teams', async (_req, res, next) => {
 
 router.post('/teams', async (req, res, next) => {
   try {
-    const { eventId, teamName, teamTag, region, leaderName, groupNo, slotNo, players } = req.body;
+    const {
+      eventId,
+      teamName,
+      teamTag,
+      region,
+      leaderName,
+      groupNo,
+      slotNo,
+      players,
+      isPublished = false,
+    } = req.body;
     if (!teamName || !teamTag) {
       return res.status(400).json({ error: 'teamName and teamTag are required.' });
     }
@@ -436,11 +1042,12 @@ router.post('/teams', async (req, res, next) => {
           leaderName: leaderName || '',
           groupNo: Number(groupNo) || 1,
           slotNo: Number(slotNo) || 1,
-          poolName: `Pool ${String.fromCharCode(64 + (Number(groupNo) || 1))}`,
+          poolName: poolLabelFromGroupNo(Number(groupNo) || 1),
           players: Array.isArray(players) ? players : [],
         },
       ],
       createPredictionPoll: false,
+      publishImmediately: Boolean(isPublished),
     });
 
     await recordAudit({
@@ -448,10 +1055,152 @@ router.post('/teams', async (req, res, next) => {
       action: 'MANUAL_CREATE_TEAM',
       entity: 'Team',
       entityId: result.created[0]?.teamId || '',
-      after: { teamName, teamTag, groupNo },
+      after: { teamName, teamTag, groupNo, isPublished: Boolean(isPublished) },
     });
 
     return res.status(201).json(result);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch('/teams/:teamId', async (req, res, next) => {
+  try {
+    const team = await Team.findById(req.params.teamId);
+    if (!team) return res.status(404).json({ error: 'Team not found' });
+
+    const {
+      name,
+      teamName,
+      tag,
+      teamTag,
+      region,
+      leaderName,
+      groupNo,
+      slotNo,
+      isPublished,
+      roster,
+      eventId,
+    } = req.body;
+
+    const nextName = (name ?? teamName ?? team.name).trim();
+    const nextTag = (tag ?? teamTag ?? team.tag).trim().toUpperCase().slice(0, 5);
+    if (nextName) {
+      team.name = nextName;
+      team.normalizedName = normalizeTeamName(nextName);
+    }
+    if (nextTag) team.tag = nextTag;
+    if (region !== undefined) team.region = region;
+    if (leaderName !== undefined) team.leaderName = leaderName.trim();
+    if (groupNo !== undefined) team.groupNo = Math.max(1, Number(groupNo) || 1);
+    if (slotNo !== undefined) team.seed = Math.max(1, Number(slotNo) || 1);
+    if (typeof isPublished === 'boolean') team.isPublished = isPublished;
+    await team.save();
+
+    if (Array.isArray(roster)) {
+      const syncedPlayerIds = [];
+      for (let idx = 0; idx < roster.slice(0, 4).length; idx += 1) {
+        const p = roster[idx];
+        const ign = String(p.ign || '').trim();
+        if (!ign) continue;
+        const ffUid =
+          String(p.ffUid || '').replace(/\D/g, '') ||
+          `${Date.now().toString().slice(-6)}${idx}`;
+        const role = p.role || (idx === 0 ? 'IGL' : 'Flex');
+
+        let player = p.id ? await Player.findById(p.id) : await Player.findOne({ ffUid });
+        if (!player) {
+          player = await Player.create({ ffUid, ign, role });
+        } else {
+          player.ign = ign;
+          player.ffUid = ffUid;
+          player.role = role;
+          await player.save();
+        }
+        syncedPlayerIds.push(player._id);
+
+        await TeamMember.findOneAndUpdate(
+          { teamId: team._id, playerId: player._id },
+          { teamId: team._id, playerId: player._id, role, isSub: false },
+          { upsert: true, new: true }
+        );
+      }
+
+      if (syncedPlayerIds.length > 0) {
+        await TeamMember.deleteMany({
+          teamId: team._id,
+          playerId: { $nin: syncedPlayerIds },
+        });
+      }
+    }
+
+    const regFilter = eventId ? { eventId, teamId: team._id } : { teamId: team._id };
+    const regPatch = {};
+    if (team.groupNo) {
+      regPatch.groupNo = team.groupNo;
+      regPatch['answers.poolName'] = poolLabelFromGroupNo(team.groupNo);
+    }
+    if (team.seed) regPatch.slotNo = team.seed;
+    if (leaderName !== undefined) regPatch['answers.leaderName'] = team.leaderName;
+    if (Object.keys(regPatch).length > 0) {
+      await Registration.updateMany(regFilter, { $set: regPatch });
+    }
+
+    if (eventId && typeof isPublished === 'boolean') {
+      const regs = await Registration.find({ eventId }).select('teamId').lean();
+      const ids = regs.map((r) => r.teamId).filter(Boolean);
+      const publishedCount = await Team.countDocuments({
+        _id: { $in: ids },
+        isPublished: true,
+      });
+      await Event.findByIdAndUpdate(eventId, { teamsPublished: publishedCount > 0 });
+    }
+
+    await recordAudit({
+      actorId: req.user._id,
+      action: 'UPDATE_TEAM_CARD',
+      entity: 'Team',
+      entityId: team._id,
+      after: {
+        name: team.name,
+        tag: team.tag,
+        leaderName: team.leaderName,
+        groupNo: team.groupNo,
+        isPublished: team.isPublished,
+      },
+    });
+
+    return res.json({ team: { ...team.toObject(), id: team._id.toString() } });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/teams/:teamId', async (req, res, next) => {
+  try {
+    const { eventId } = req.query;
+    const team = await Team.findById(req.params.teamId);
+    if (!team) return res.status(404).json({ error: 'Team not found' });
+
+    if (eventId) {
+      await Registration.deleteOne({ eventId, teamId: team._id });
+    } else {
+      await Promise.all([
+        Registration.deleteMany({ teamId: team._id }),
+        TeamMember.deleteMany({ teamId: team._id }),
+        Team.deleteOne({ _id: team._id }),
+      ]);
+    }
+
+    await recordAudit({
+      actorId: req.user._id,
+      action: eventId ? 'UNLINK_EVENT_TEAM' : 'DELETE_TEAM',
+      entity: 'Team',
+      entityId: team._id,
+      after: { name: team.name, eventId: eventId || null },
+    });
+
+    return res.json({ ok: true });
   } catch (error) {
     next(error);
   }

@@ -22,29 +22,33 @@ export default function AdminAuditLogPage() {
   }, []);
 
   return (
-    <div>
-      <span className="sp-eyebrow">Security</span>
-      <h1 className="font-display mt-2 text-4xl text-white">Audit Log</h1>
+    <div className="space-y-8">
+      <div>
+        <span className="sp-eyebrow text-[#ffb020]">05 // Security Ledger</span>
+        <h1 className="font-heading mt-2 text-3xl text-[#f3dcdc] md:text-5xl">
+          AUDIT <span className="text-[var(--sp-red)]">LOG</span>
+        </h1>
+      </div>
 
-      <div className="mt-8 overflow-x-auto border border-[var(--sp-line)] bg-[var(--sp-panel)]">
+      <div className="sp-hud-glass overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
-            <tr className="border-b border-[var(--sp-line)] bg-[var(--sp-deep-black)] text-xs uppercase tracking-wider text-[var(--sp-muted)]">
-              <th className="px-4 py-3">Action</th>
-              <th className="px-4 py-3">Entity</th>
-              <th className="px-4 py-3">Actor</th>
-              <th className="px-4 py-3">Timestamp</th>
+            <tr className="border-b border-white/10 bg-[#080607]/90 text-[11px] font-bold uppercase tracking-[0.18em] text-[#ffb020]">
+              <th className="px-5 py-3.5">Action</th>
+              <th className="px-5 py-3.5">Entity</th>
+              <th className="px-5 py-3.5">Operator</th>
+              <th className="px-5 py-3.5">Timestamp</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--sp-line)]">
+          <tbody className="divide-y divide-white/10">
             {logs.map((log) => (
-              <tr key={log._id}>
-                <td className="px-4 py-3 font-semibold text-white">{log.action}</td>
-                <td className="px-4 py-3 text-[var(--sp-muted)]">{log.entity}</td>
-                <td className="px-4 py-3 text-[var(--sp-muted)]">
+              <tr key={log._id} className="hover:bg-white/[0.03]">
+                <td className="px-5 py-3.5 font-semibold text-white">{log.action}</td>
+                <td className="px-5 py-3.5 text-[var(--sp-muted)]">{log.entity}</td>
+                <td className="px-5 py-3.5 text-[var(--sp-muted)]">
                   {log.actorId?.displayName || log.actorId?.email || 'System'}
                 </td>
-                <td className="font-numeric px-4 py-3 text-xs text-[var(--sp-muted)]">
+                <td className="font-numeric px-5 py-3.5 text-xs text-[var(--sp-muted)]">
                   {new Date(log.createdAt).toLocaleString()}
                 </td>
               </tr>

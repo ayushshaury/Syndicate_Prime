@@ -75,9 +75,13 @@ const eventSchema = new mongoose.Schema(
     faq: [{ question: String, answer: String }],
     maps: [{ type: String }],
     streamUrl: { type: String, default: '' },
+    registrationUrl: { type: String, default: '' },
     bannerUrl: { type: String, default: '/images/event-banner-1.jpg' },
     autoApprove: { type: Boolean, default: false },
     featured: { type: Boolean, default: false },
+    teamsPublished: { type: Boolean, default: false },
+    poolsPublished: { type: Boolean, default: false },
+    maxTeamsPerPool: { type: Number, default: 12, min: 2, max: 48 },
     scoringConfig: {
       killPoints: { type: Number, default: 1 },
       placementPoints: {

@@ -34,28 +34,32 @@ export default function AdminRegistrationsPage() {
   };
 
   return (
-    <div>
-      <span className="sp-eyebrow">Review Queue</span>
-      <h1 className="font-display mt-2 text-4xl text-white">Registrations</h1>
+    <div className="space-y-8">
+      <div>
+        <span className="sp-eyebrow text-[#ffb020]">04 // Review Queue</span>
+        <h1 className="font-heading mt-2 text-3xl text-[#f3dcdc] md:text-5xl">
+          SQUAD <span className="text-[var(--sp-red)]">REGISTRATIONS</span>
+        </h1>
+      </div>
 
-      <div className="mt-8 space-y-3">
+      <div className="space-y-3">
         {items.length === 0 ? (
-          <div className="sp-card p-8 text-sm text-[var(--sp-muted)]">
+          <div className="sp-hud-glass p-8 text-sm text-[var(--sp-muted)]">
             No registrations found.
           </div>
         ) : (
           items.map((reg) => (
             <div
               key={reg._id}
-              className="sp-card flex flex-wrap items-center justify-between gap-4 p-5"
+              className="sp-card sp-bracket-tl flex flex-wrap items-center justify-between gap-4 p-5"
             >
               <div>
-                <p className="font-display text-2xl text-white">
-                  {reg.teamId?.name} [{reg.teamId?.tag}]
+                <p className="font-heading text-xl text-white">
+                  {reg.teamId?.name} <span className="font-numeric text-[var(--sp-red)]">[{reg.teamId?.tag}]</span>
                 </p>
-                <p className="text-xs text-[var(--sp-muted)]">
-                  {reg.eventId?.title} · Captain: {reg.userId?.email} · Status:{' '}
-                  <strong className="uppercase text-white">{reg.status}</strong>
+                <p className="mt-1 text-xs text-[var(--sp-muted)]">
+                  {reg.eventId?.title} · {reg.userId?.email} ·{' '}
+                  <strong className="uppercase text-[#ffb020]">{reg.status}</strong>
                 </p>
                 {reg.conflictFlags?.length > 0 && (
                   <p className="mt-1 text-xs text-[var(--sp-red)]">
@@ -64,25 +68,25 @@ export default function AdminRegistrationsPage() {
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => decide(reg._id, 'approved')}
-                  className="sp-btn-primary !py-1.5 !px-3 !text-xs"
+                  className="sp-clay-pill cursor-pointer px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider"
                 >
                   Approve
                 </button>
                 <button
                   type="button"
                   onClick={() => decide(reg._id, 'waitlist')}
-                  className="sp-btn-secondary !py-1.5 !px-3 !text-xs"
+                  className="sp-btn-secondary !rounded-full !px-3.5 !py-1.5 !text-[10px]"
                 >
                   Waitlist
                 </button>
                 <button
                   type="button"
                   onClick={() => decide(reg._id, 'rejected')}
-                  className="border border-[var(--sp-line)] px-3 py-1.5 text-xs uppercase text-[var(--sp-muted)] hover:border-[var(--sp-red)] hover:text-[var(--sp-red)] cursor-pointer"
+                  className="cursor-pointer rounded-full border border-white/15 px-3.5 py-1.5 text-[10px] font-bold uppercase text-[var(--sp-muted)] hover:border-[var(--sp-red)] hover:text-[var(--sp-red)]"
                 >
                   Reject
                 </button>

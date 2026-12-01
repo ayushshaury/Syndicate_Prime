@@ -28,6 +28,10 @@ const matchSchema = new mongoose.Schema(
       default: 'Bermuda',
       trim: true,
     },
+    groupNo: {
+      type: Number,
+      default: null,
+    },
     status: {
       type: String,
       enum: ['scheduled', 'live', 'published'],
@@ -80,6 +84,24 @@ const matchResultSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    damage: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    playerStats: [
+      {
+        playerId: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'Player',
+          default: null,
+        },
+        ign: { type: String, default: '' },
+        ffUid: { type: String, default: '' },
+        kills: { type: Number, default: 0, min: 0 },
+        damage: { type: Number, default: 0, min: 0 },
+      },
+    ],
     proofUrl: {
       type: String,
       default: '',

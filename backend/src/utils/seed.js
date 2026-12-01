@@ -34,6 +34,48 @@ async function seed() {
   // 2. Seed Events
   const eventsData = [
     {
+      slug: 'domination-series-extreme-rules',
+      title: 'Domination Series: Extreme Rules Edition',
+      subtitle:
+        'Friday Qualifiers (Dec 4) · Sunday Grand Finale (Dec 6) · Full 4-Player Squads · 2 Pts/Kill Extreme Rules',
+      status: 'registration_open',
+      mode: 'squad',
+      squadSize: 4,
+      subsAllowed: 0,
+      slots: 48,
+      startsAt: new Date('2026-12-04T19:00:00+05:30'),
+      endsAt: new Date('2026-12-06T22:30:00+05:30'),
+      prizePool: 'Free Entry · Extreme Rules Cup',
+      maps: ['Bermuda', 'Purgatory'],
+      bannerUrl: '/images/event-banner-1.jpg',
+      registrationUrl:
+        'https://docs.google.com/forms/d/e/1FAIpQLSc9cQNcdp7LskVuM4qWlEQCyn0VAevBws8dmoawuCMa5ksgZg/viewform',
+      featured: true,
+      teamsPublished: false,
+      poolsPublished: false,
+      maxTeamsPerPool: 12,
+      scoringConfig: {
+        killPoints: 2,
+        placementPoints: {
+          1: 15,
+          2: 12,
+          3: 10,
+          4: 8,
+          5: 6,
+          6: 4,
+          7: 2,
+          8: 1,
+          9: 0,
+          10: 0,
+          11: 0,
+          12: 0,
+        },
+        tieBreakers: ['totalPoints', 'kills', 'totalDamage', 'booyahs', 'placementPoints', 'lastMatchPlacement'],
+      },
+      rules:
+        '1. Registration exclusively via official Google Form (valid student/identity number required; Team Leader added to official WhatsApp group).\n2. Full Squad mandatory: exactly 4 players, zero unregistered players allowed. Bermuda and Purgatory must be pre-downloaded.\n3. Match Format: Battle Royale groups of max 12 teams, 2 matches per group; top 12 teams advance to further rounds / Grand Finals.\n4. Extreme Rules Scoring: 15 pts Booyah, 2 points per kill. Tie-breakers: total kills, then total damage.\n5. Score Submission: Team Leader must submit end-game stats screenshot with team name within 15 minutes of match end.',
+    },
+    {
       slug: 'syndicate-prime-showdown-s1',
       title: 'Syndicate Prime Showdown — Season 1',
       subtitle: '48 Squads · Free to Enter · Bermuda / Purgatory / Kalahari',
@@ -64,6 +106,8 @@ async function seed() {
       maps: ['Bermuda', 'Purgatory', 'Kalahari'],
       bannerUrl: '/images/event-banner-1.jpg',
       featured: true,
+      teamsPublished: true,
+      poolsPublished: true,
       rules: 'Standard Syndicate Prime competitive ruleset applies.',
     },
   ];
@@ -78,7 +122,7 @@ async function seed() {
   }
 
   // 3. Seed Sample Teams & Leaderboard for the Live Event
-  const liveEvent = createdEvents[1];
+  const liveEvent = createdEvents.find((e) => e.slug === 'crimson-clash-invitational') || createdEvents[0];
   const sampleTeams = [
     { name: 'Crimson Vipers', tag: 'CVP', region: 'India', kills: [11, 8], placements: [1, 3] },
     { name: 'Apex Reapers', tag: 'APR', region: 'India', kills: [9, 10], placements: [2, 1] },
@@ -100,6 +144,8 @@ async function seed() {
         slug,
         region: t.region,
         captainUserId: admin._id,
+        leaderName: `${t.tag}_Captain`,
+        isPublished: true,
       });
 
       const player = await Player.create({
@@ -170,6 +216,28 @@ async function seed() {
       { pollId: poll._id, label: 'Obsidian Nine (OB9)', votesCount: 27 },
       { pollId: poll._id, label: 'Redline Syndicate (RLS)', votesCount: 19 },
     ]);
+  }
+
+  // 6. Seed Domination Series Poll
+  const dominationEvent = createdEvents.find((e) => e.slug === 'domination-series-extreme-rules');
+  if (dominationEvent) {
+    const existingDomPoll = await Poll.findOne({ eventId: dominationEvent._id });
+    if (!existingDomPoll) {
+      const domPoll = await Poll.create({
+        eventId: dominationEvent._id,
+        type: 'prediction',
+        question: 'Domination Series: Which squad dominates Sunday Grand Finale?',
+        endsAt: new Date('2026-12-06T19:00:00+05:30'),
+        resultVisibility: 'live',
+        pinned: true,
+      });
+      await PollOption.insertMany([
+        { pollId: domPoll._id, label: 'Crimson Vipers (CVP)', votesCount: 89 },
+        { pollId: domPoll._id, label: 'Apex Reapers (APR)', votesCount: 74 },
+        { pollId: domPoll._id, label: 'Obsidian Nine (OB9)', votesCount: 52 },
+        { pollId: domPoll._id, label: 'Redline Syndicate (RLS)', votesCount: 33 },
+      ]);
+    }
   }
 
   console.log('[seed] Completed successfully.');

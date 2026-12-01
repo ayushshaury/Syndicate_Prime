@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Calendar, Users, ArrowUpRight } from 'lucide-react';
 import { TournamentEvent } from '@/lib/types';
+import { DOMINATION_REGISTRATION_URL, DOMINATION_SERIES_SLUG } from '@/lib/dominationSeries';
 import { StatusBadge } from './StatusBadge';
 
 export function EventCard({ event }: { event: TournamentEvent }) {
@@ -74,13 +75,25 @@ export function EventCard({ event }: { event: TournamentEvent }) {
 
           <div className="mt-4 flex items-center gap-2">
             {event.status === 'registration_open' ? (
-              <Link
-                href={`/events/${event.slug}/register`}
-                className="sp-btn-primary w-full !py-2.5 !text-xs"
-              >
-                Register Squad
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
+              event.slug === DOMINATION_SERIES_SLUG ? (
+                <a
+                  href={DOMINATION_REGISTRATION_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="sp-btn-primary w-full !py-2.5 !text-xs"
+                >
+                  Register Squad
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </a>
+              ) : (
+                <Link
+                  href={`/events/${event.slug}/register`}
+                  className="sp-btn-primary w-full !py-2.5 !text-xs"
+                >
+                  Register Squad
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              )
             ) : (
               <Link
                 href={`/events/${event.slug}`}

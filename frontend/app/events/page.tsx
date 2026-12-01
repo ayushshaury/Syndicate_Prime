@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { EventCard } from '@/components/EventCard';
+import { DominationSeriesBanner } from '@/components/DominationSeriesBanner';
 import { PageShell } from '@/components/PageShell';
 import { Scroll3DGrid, Scroll3DReveal, Tilt3DCard } from '@/components/Scroll3D';
 import { apiFetch } from '@/lib/api';
@@ -52,7 +53,10 @@ export default function EventsPage() {
           </p>
         </Scroll3DReveal>
 
-        <div className="mt-8 flex flex-col gap-4 border-b border-[var(--sp-line)] pb-6 md:flex-row md:items-center md:justify-between">
+        {/* Dedicated Flagship Section: Domination Series: Extreme Rules Edition */}
+        <DominationSeriesBanner />
+
+        <div className="mt-12 flex flex-col gap-4 border-b border-[var(--sp-line)] pb-6 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap gap-2">
             {TABS.map((t) => (
               <button
