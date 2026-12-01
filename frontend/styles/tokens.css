@@ -46,4 +46,5 @@
   --font-body: var(--font-rajdhani), "Rajdhani", sans-serif;
   --font-numeric: var(--font-orbitron), "Orbitron", sans-serif;
   --font-signature: var(--font-playfair), "Playfair Display", Georgia, serif;
+  --font-cinema: var(--font-cinzel), "Cinzel", Georgia, serif;
 }

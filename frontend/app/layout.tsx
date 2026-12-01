@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Anton, Orbitron, Playfair_Display, Rajdhani } from 'next/font/google';
+import { Anton, Cinzel, Orbitron, Playfair_Display, Rajdhani } from 'next/font/google';
 import '@/styles/theme.css';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
@@ -32,6 +32,12 @@ const playfair = Playfair_Display({
   variable: '--font-playfair',
 });
 
+const cinzel = Cinzel({
+  weight: ['400', '600', '700'],
+  subsets: ['latin'],
+  variable: '--font-cinzel',
+});
+
 export const metadata: Metadata = {
   title: 'Syndicate Prime | Free Fire Esports Platform',
   description:
@@ -46,7 +52,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${anton.variable} ${orbitron.variable} ${rajdhani.variable} ${playfair.variable}`}
+      className={`${anton.variable} ${orbitron.variable} ${rajdhani.variable} ${playfair.variable} ${cinzel.variable}`}
     >
       <body className="flex min-h-screen flex-col bg-[var(--sp-black)] text-white antialiased">
         <AuthProvider>

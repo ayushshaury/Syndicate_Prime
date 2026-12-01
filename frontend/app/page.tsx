@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { Hero } from '@/components/Hero';
+import { CinematicPreloader } from '@/components/CinematicPreloader';
 import { ExplodeShowcase } from '@/components/ExplodeShowcase';
 import { HomeLiveContent } from '@/components/HomeLiveContent';
 import { HowToRegister } from '@/components/HowToRegister';
@@ -11,6 +12,9 @@ import { Scroll3DReveal } from '@/components/Scroll3D';
 export default function HomePage() {
   return (
     <div>
+      {/* 0. Cinematic First-Load Experience & Display Recommendation */}
+      <CinematicPreloader />
+
       {/* 1. Cyber-Neon 3D Hero */}
       <Hero />
 
