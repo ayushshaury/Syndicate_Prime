@@ -257,7 +257,7 @@ export function Hero() {
     <section
       ref={heroRef}
       onMouseMove={handleMouseMove}
-      className="relative flex min-h-screen w-full flex-col justify-between overflow-hidden bg-[#080607] pt-16"
+      className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-hidden bg-[#080607] pt-16 lg:min-h-screen"
     >
       {/* Hidden SVG feTurbulence filter for distressed/grunge title texture */}
       <svg className="pointer-events-none absolute h-0 w-0" aria-hidden="true">
@@ -296,28 +296,28 @@ export function Hero() {
       {/* Main Hero Stage (no z-index so children interleave cleanly with back/front beams & sparks) */}
       <div className="relative mx-auto flex w-full max-w-[1680px] flex-1 flex-col justify-between px-5 pt-4 md:px-10 lg:pl-20 lg:pr-10">
         {/* Top Meta Row */}
-        <div ref={topMetaRef} className="relative z-30 flex items-start justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-[var(--sp-red)] shadow-[0_0_8px_#ff2846]" />
+        <div ref={topMetaRef} className="relative z-30 flex items-start justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--sp-red)] shadow-[0_0_8px_#ff2846]" />
             <span
-              className="text-[11px] font-bold uppercase tracking-[0.34em] text-white/80"
+              className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/80 sm:text-[11px] sm:tracking-[0.34em]"
               style={{ fontFamily: 'var(--font-body)' }}
             >
               {HERO_CONFIG.topMeta.leftLabel}
             </span>
           </div>
 
-          <div className="flex items-center gap-4 text-right">
+          <div className="flex items-center gap-2.5 text-right sm:gap-4">
             <div
-              className="text-[11px] font-semibold uppercase leading-tight tracking-[0.26em] text-white/75"
+              className="text-[9px] font-semibold uppercase leading-tight tracking-[0.18em] text-white/75 sm:text-[11px] sm:tracking-[0.26em]"
               style={{ fontFamily: 'var(--font-body)' }}
             >
               <div>{HERO_CONFIG.topMeta.rightLine1}</div>
               <div className="text-white">{HERO_CONFIG.topMeta.rightLine2}</div>
             </div>
-            <div className="flex flex-col items-end gap-1.5">
+            <div className="flex flex-col items-end gap-1 sm:gap-1.5">
               <span
-                className="text-2xl font-extrabold leading-none text-[var(--sp-red)] drop-shadow-[0_0_10px_rgba(255,40,70,0.75)]"
+                className="text-xl font-extrabold leading-none text-[var(--sp-red)] drop-shadow-[0_0_10px_rgba(255,40,70,0.75)] sm:text-2xl"
                 style={{ fontFamily: 'var(--font-heading)' }}
               >
                 {HERO_CONFIG.topMeta.slideNumber}
@@ -328,8 +328,8 @@ export function Hero() {
                     key={i}
                     className={`h-[3px] transition-all ${
                       i < HERO_CONFIG.topMeta.activeBar
-                        ? 'w-5 bg-[var(--sp-red)] shadow-[0_0_6px_#ff2846]'
-                        : 'w-2.5 bg-white/25'
+                        ? 'w-4 bg-[var(--sp-red)] shadow-[0_0_6px_#ff2846] sm:w-5'
+                        : 'w-2 bg-white/25 sm:w-2.5'
                     }`}
                   />
                 ))}
@@ -339,18 +339,17 @@ export function Hero() {
         </div>
 
         {/* Center Stage: Giant Title BEHIND + 3D Character IN FRONT + Flanking Columns */}
-        <div className="relative flex flex-1 flex-col items-center justify-center py-4 lg:py-0">
+        <div className="relative flex flex-1 flex-col items-center justify-center py-2 lg:py-0">
           {/* Giant Distressed Title BEHIND character */}
           <div
             ref={titleWrapRef}
-            className="pointer-events-none relative z-10 flex w-full select-none justify-center lg:absolute lg:top-[16%]"
+            className="pointer-events-none absolute top-[12%] z-10 flex w-full select-none justify-center sm:top-[14%] lg:top-[16%]"
           >
             <h1
               aria-label={HERO_CONFIG.brand.shortTitle}
-              className="flex justify-center whitespace-nowrap text-center uppercase leading-[0.86] tracking-[-0.02em] text-[#f3dcdc]"
+              className="flex justify-center whitespace-nowrap text-center text-[clamp(3.2rem,17vw,7rem)] uppercase leading-[0.86] tracking-[-0.02em] text-[#f3dcdc] lg:text-[18vw]"
               style={{
                 fontFamily: 'var(--font-display)',
-                fontSize: 'clamp(4.4rem, 18vw, 18vw)',
                 filter: 'url(#sp-grunge)',
                 textShadow: '0 6px 24px rgba(0, 0, 0, 0.75)',
               }}
@@ -364,7 +363,7 @@ export function Hero() {
           </div>
 
           {/* 3D Operator Character centered IN FRONT of title, fading behind HUD bar */}
-          <div className="pointer-events-none relative z-20 -mb-14 -mt-8 h-[400px] w-full max-w-[540px] sm:h-[460px] lg:-mb-20 lg:mt-0 lg:h-[74vh] lg:max-h-[760px] lg:max-w-[680px]">
+          <div className="pointer-events-none relative z-20 -mb-16 mt-2 h-[50svh] min-h-[340px] max-h-[470px] w-full max-w-[540px] sm:h-[56svh] lg:-mb-20 lg:mt-0 lg:h-[74vh] lg:max-h-[760px] lg:max-w-[680px]">
             <HeroCharacter
               scrollStateRef={scrollStateRef}
               isMobile={isMobile}
@@ -372,25 +371,25 @@ export function Hero() {
             />
           </div>
 
-          {/* Two Text Columns Flanking the Character (stacked below on mobile/tablet) */}
-          <div className="relative z-30 mt-2 grid w-full grid-cols-1 gap-6 md:grid-cols-2 lg:pointer-events-none lg:absolute lg:bottom-[10%] lg:left-0 lg:right-0 lg:mt-0 lg:flex lg:items-end lg:justify-between">
+          {/* Two Text Columns Flanking the Character (side-by-side on mobile too, matching PC) */}
+          <div className="relative z-30 -mt-4 grid w-full grid-cols-2 items-end gap-3 pb-2 md:gap-6 lg:pointer-events-none lg:absolute lg:bottom-[10%] lg:left-0 lg:right-0 lg:mt-0 lg:flex lg:items-end lg:justify-between lg:pb-0">
             {/* Left Column */}
             <div ref={leftColRef} className="pointer-events-auto max-w-[300px]">
               <h2
-                className="text-sm font-bold uppercase tracking-[0.22em] text-[var(--sp-red)] drop-shadow-[0_0_10px_rgba(255,40,70,0.45)] md:text-base"
+                className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--sp-red)] drop-shadow-[0_0_10px_rgba(255,40,70,0.45)] sm:text-sm sm:tracking-[0.22em] md:text-base"
                 style={{ fontFamily: 'var(--font-heading)' }}
               >
                 {HERO_CONFIG.leftColumn.heading}
               </h2>
               <p
-                className="mt-2 text-xs leading-relaxed text-[var(--sp-muted)] md:text-sm"
+                className="mt-1.5 text-[10px] leading-snug text-[var(--sp-muted)] sm:mt-2 sm:text-xs sm:leading-relaxed md:text-sm"
                 style={{ fontFamily: 'var(--font-body)' }}
               >
                 {HERO_CONFIG.leftColumn.body}
               </p>
               <Link
                 href={HERO_CONFIG.leftColumn.buttonHref}
-                className="sp-clay-outline mt-4 px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.22em]"
+                className="sp-clay-outline mt-2.5 px-3 py-2 text-[9px] font-bold uppercase tracking-[0.14em] sm:mt-4 sm:px-5 sm:py-2.5 sm:text-[11px] sm:tracking-[0.22em]"
                 style={{ fontFamily: 'var(--font-body)' }}
               >
                 <span className="text-[var(--sp-red)]">&#187;</span>
@@ -400,25 +399,25 @@ export function Hero() {
             </div>
 
             {/* Right Column */}
-            <div ref={rightColRef} className="pointer-events-auto max-w-[300px] md:justify-self-end md:text-right">
+            <div ref={rightColRef} className="pointer-events-auto max-w-[300px] justify-self-end text-right">
               <h2
-                className="text-sm font-bold uppercase tracking-[0.22em] text-[var(--sp-red)] drop-shadow-[0_0_10px_rgba(255,40,70,0.45)] md:text-base"
+                className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--sp-red)] drop-shadow-[0_0_10px_rgba(255,40,70,0.45)] sm:text-sm sm:tracking-[0.22em] md:text-base"
                 style={{ fontFamily: 'var(--font-heading)' }}
               >
                 {HERO_CONFIG.rightColumn.heading}
               </h2>
               <p
-                className="mt-2 text-xs leading-relaxed text-[var(--sp-muted)] md:text-sm"
+                className="mt-1.5 text-[10px] leading-snug text-[var(--sp-muted)] sm:mt-2 sm:text-xs sm:leading-relaxed md:text-sm"
                 style={{ fontFamily: 'var(--font-body)' }}
               >
                 {HERO_CONFIG.rightColumn.body}
               </p>
               <Link
                 href={HERO_CONFIG.rightColumn.buttonHref}
-                className="sp-clay-outline mt-4 px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.22em]"
+                className="sp-clay-outline mt-2.5 px-3 py-2 text-[9px] font-bold uppercase tracking-[0.14em] sm:mt-4 sm:px-5 sm:py-2.5 sm:text-[11px] sm:tracking-[0.22em]"
                 style={{ fontFamily: 'var(--font-body)' }}
               >
-                <Play className="h-3.5 w-3.5 fill-[var(--sp-red)] text-[var(--sp-red)]" />
+                <Play className="h-3 w-3 fill-[var(--sp-red)] text-[var(--sp-red)] sm:h-3.5 sm:w-3.5" />
                 {HERO_CONFIG.rightColumn.buttonLabel}
               </Link>
             </div>

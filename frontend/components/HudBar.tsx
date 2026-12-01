@@ -33,7 +33,7 @@ export const HudBar = forwardRef<HTMLDivElement, { onScrollNext?: () => void }>(
         ref={ref}
         className="relative z-30 mx-auto w-full max-w-[1440px] px-4 pb-5 md:px-10 lg:pl-20 lg:pr-10"
       >
-        <div className="sp-hud-glass relative px-5 py-4 md:px-7 md:py-5">
+        <div className="sp-hud-glass relative px-3.5 py-3 md:px-7 md:py-5">
           {/* Small HUD corner brackets */}
           <span
             aria-hidden="true"
@@ -52,10 +52,10 @@ export const HudBar = forwardRef<HTMLDivElement, { onScrollNext?: () => void }>(
             className="pointer-events-none absolute bottom-2 right-2 h-2.5 w-2.5 border-b border-r border-[var(--sp-red)]"
           />
 
-          <div className="grid grid-cols-1 items-center gap-5 md:grid-cols-2 lg:flex lg:justify-between lg:gap-6">
+          <div className="grid grid-cols-2 items-center gap-3.5 md:grid-cols-2 lg:flex lg:justify-between lg:gap-6">
             {/* 1. Radar / Globe Icon with Rotating Red Rings */}
-            <div className="flex items-center gap-4">
-              <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
+            <div className="col-span-2 flex items-center gap-3 sm:col-span-1 sm:gap-4">
+              <div className="relative flex h-11 w-11 shrink-0 items-center justify-center sm:h-14 sm:w-14">
                 <span className="sp-spin-slow absolute inset-0 rounded-full border border-dashed border-[var(--sp-red)]/70" />
                 <span className="sp-spin-slow-reverse absolute inset-1.5 rounded-full border border-[var(--sp-amber)]/45" />
                 <svg
