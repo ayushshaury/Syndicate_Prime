@@ -38,7 +38,7 @@ function getLocalVenvPython() {
 function canImportOcr(pythonCmd, extraEnv = {}) {
   const probe = spawnSync(
     pythonCmd,
-    ['-c', 'import PIL, numpy, cv2, paddleocr'],
+    ['-c', 'import PIL, numpy, rapidocr_onnxruntime'],
     {
       cwd: BACKEND_ROOT,
       env: {

@@ -21,8 +21,10 @@ os.environ.setdefault("FLAGS_logtostderr", "0")
 os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
 
 if os.environ.get("RENDER") == "true":
-    os.environ.setdefault("OMP_NUM_THREADS", "2")
-    os.environ.setdefault("ORT_NUM_THREADS", "2")
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    os.environ.setdefault("ORT_NUM_THREADS", "1")
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+    os.environ.setdefault("MALLOC_ARENA_MAX", "2")
 
 from PIL import Image, ImageOps  # noqa: E402
 import numpy as np  # noqa: E402
@@ -32,15 +34,8 @@ try:
 except ImportError:
     RapidOCR = None  # type: ignore
 
-try:
-    from fastembed import TextEmbedding  # type: ignore  # noqa: E402
-except ImportError:
-    TextEmbedding = None  # type: ignore
-
-try:
-    from paddleocr import PaddleOCR  # type: ignore  # noqa: E402
-except ImportError:
-    PaddleOCR = None  # type: ignore
+TextEmbedding = None  # type: ignore
+PaddleOCR = None  # type: ignore
 
 
 _LEET_MAP = str.maketrans({"@": "a", "$": "s", "4": "a", "3": "e", "1": "i", "0": "o", "5": "s", "7": "t"})
@@ -122,13 +117,17 @@ def _is_low_ram_container() -> bool:
 
 
 def create_semantic_embedder() -> Any:
-    if TextEmbedding is None or _is_low_ram_container():
+    if _is_low_ram_container():
+        return None
+    try:
+        from fastembed import TextEmbedding as _TextEmbedding  # type: ignore
+    except ImportError:
         return None
     cache_dir = os.path.join(_BACKEND_DIR, ".fastembed_cache")
     os.makedirs(cache_dir, exist_ok=True)
     with contextlib.redirect_stdout(sys.stderr):
         try:
-            return TextEmbedding(model_name=_SEMANTIC_MODEL_NAME, cache_dir=cache_dir)
+            return _TextEmbedding(model_name=_SEMANTIC_MODEL_NAME, cache_dir=cache_dir)
         except Exception as exc:  # noqa: BLE001
             sys.stderr.write(f"[semantic] all-MiniLM-L6-v2 init skipped: {exc}\n")
             return None
@@ -141,25 +140,31 @@ def create_ocr_engine(lang: str = "en") -> Any:
                 return RapidOCR(use_cls=False)
             except TypeError:
                 return RapidOCR()
-    if PaddleOCR is not None:
-        with contextlib.redirect_stdout(sys.stderr):
-            try:
-                return PaddleOCR(
-                    lang=lang,
-                    device="cpu",
-                    enable_mkldnn=False,
-                    use_doc_orientation_classify=False,
-                    use_doc_unwarping=False,
-                    use_textline_orientation=False,
-                    text_det_limit_side_len=800,
-                    text_det_thresh=0.20,
-                    text_det_box_thresh=0.30,
-                    text_det_unclip_ratio=1.75,
-                    text_rec_score_thresh=0.35,
-                )
-            except TypeError:
-                return PaddleOCR(lang=lang, use_angle_cls=False, show_log=False)
-    raise RuntimeError("Neither rapidocr-onnxruntime nor paddleocr is installed.")
+    if _is_low_ram_container():
+        raise RuntimeError(
+            "rapidocr-onnxruntime is required in low-RAM containers; refusing to load heavy PaddleOCR."
+        )
+    try:
+        from paddleocr import PaddleOCR as _PaddleOCR  # type: ignore
+    except ImportError as exc:
+        raise RuntimeError("Neither rapidocr-onnxruntime nor paddleocr is installed.") from exc
+    with contextlib.redirect_stdout(sys.stderr):
+        try:
+            return _PaddleOCR(
+                lang=lang,
+                device="cpu",
+                enable_mkldnn=False,
+                use_doc_orientation_classify=False,
+                use_doc_unwarping=False,
+                use_textline_orientation=False,
+                text_det_limit_side_len=800,
+                text_det_thresh=0.20,
+                text_det_box_thresh=0.30,
+                text_det_unclip_ratio=1.75,
+                text_rec_score_thresh=0.35,
+            )
+        except TypeError:
+            return _PaddleOCR(lang=lang, use_angle_cls=False, show_log=False)
 
 
 def _box_bounds(box: Any) -> Tuple[float, float, float, float]:
