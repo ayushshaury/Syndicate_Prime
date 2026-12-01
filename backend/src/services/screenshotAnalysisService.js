@@ -37,6 +37,14 @@ function buildWorkerEnv() {
     PADDLE_PDX_CACHE_HOME: path.resolve(BACKEND_ROOT, '.paddlex'),
     DISABLE_MODEL_SOURCE_CHECK: 'True',
     PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: 'True',
+    ...(os.totalmem() < 2 * 1024 * 1024 * 1024 || process.env.RENDER === 'true'
+      ? {
+          OMP_NUM_THREADS: '1',
+          ORT_NUM_THREADS: '1',
+          OPENBLAS_NUM_THREADS: '1',
+          MALLOC_ARENA_MAX: '2',
+        }
+      : {}),
   };
 }
 

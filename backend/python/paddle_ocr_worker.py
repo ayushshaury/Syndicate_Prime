@@ -182,6 +182,8 @@ def _box_bounds(box: Any) -> Tuple[float, float, float, float]:
 
 def _open_rgb(image_path: str) -> Tuple[Image.Image, int, int]:
     im = Image.open(image_path).convert("RGB")
+    if _is_low_ram_container() and max(im.size) > 1280:
+        im.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
     w, h = im.size
     return im, w, h
 
@@ -272,9 +274,13 @@ def _recognize_digit_batch(ocr: Any, im_rgb: Image.Image, boxes_xyxy: List[Tuple
         crops.append(np.array(cup)[:, :, ::-1].copy())
 
     if _is_rapid(ocr):
+        out: List[Optional[str]] = []
         with contextlib.redirect_stdout(sys.stderr):
-            rec_out, _ = ocr.text_rec(crops)
-        return [str(item[0] or "").strip() if item else "" for item in (rec_out or [])]
+            for c in crops:
+                rec_out, _ = ocr.text_rec([c])
+                item = rec_out[0] if rec_out else None
+                out.append(str(item[0] or "").strip() if item else "")
+        return out
 
     pipeline = getattr(ocr, "paddlex_pipeline", None)
     rec_model = getattr(pipeline, "text_rec_model", None) if pipeline else None
@@ -463,8 +469,15 @@ def detect_column_headers(
             best = cand
             best_hits = hits
 
-    # If K header was missed because it's a single letter, zoom into header strip between NAME and DMG
-    if best["x_kills"] is None and best["header_y"] is not None and best["x_damage"] is not None and im_rgb is not None and _is_rapid(ocr):
+    # If K header was missed because it's a single letter, zoom into header strip between NAME and DMG (skip on low-RAM containers to avoid det tensor spike)
+    if (
+        not _is_low_ram_container()
+        and best["x_kills"] is None
+        and best["header_y"] is not None
+        and best["x_damage"] is not None
+        and im_rgb is not None
+        and _is_rapid(ocr)
+    ):
         hy1 = max(0, int(best["header_y"] - img_h * 0.04))
         hy2 = min(img_h, int(best["header_y"] + img_h * 0.04))
         hx1 = max(0, int(best["x_name"] or img_w * 0.24))
@@ -483,7 +496,10 @@ def detect_column_headers(
                     best["x_assist"] = hx1 + (sum(pt[0] for pt in box) / 4.0) / 2.5
 
     if best["x_kills"] is None and best["x_damage"] is not None:
-        best["x_kills"] = best["x_damage"] - img_w * 0.145
+        if best["x_name"] is not None and best["x_damage"] > best["x_name"]:
+            best["x_kills"] = best["x_name"] + (best["x_damage"] - best["x_name"]) * 0.50
+        else:
+            best["x_kills"] = best["x_damage"] - img_w * 0.117
 
     return best
 
