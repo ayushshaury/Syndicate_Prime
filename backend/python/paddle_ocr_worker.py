@@ -20,6 +20,10 @@ os.environ.setdefault("GLOG_minloglevel", "3")
 os.environ.setdefault("FLAGS_logtostderr", "0")
 os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
 
+if os.environ.get("RENDER") == "true":
+    os.environ.setdefault("OMP_NUM_THREADS", "2")
+    os.environ.setdefault("ORT_NUM_THREADS", "2")
+
 from PIL import Image, ImageOps  # noqa: E402
 import numpy as np  # noqa: E402
 
@@ -98,8 +102,27 @@ def similarity(a: str, b: str) -> float:
     return max(dist_base, dist_fuzzy)
 
 
+def _is_low_ram_container() -> bool:
+    if os.environ.get("ENABLE_SEMANTIC_EMBED") == "true":
+        return False
+    if os.environ.get("RENDER") == "true" or os.environ.get("FORCE_LOW_RAM") == "1":
+        return True
+    for cgroup_path in (
+        "/sys/fs/cgroup/memory.max",
+        "/sys/fs/cgroup/memory/memory.limit_in_bytes",
+    ):
+        try:
+            with open(cgroup_path, "r", encoding="utf-8") as fh:
+                raw = fh.read().strip()
+            if raw.isdigit() and int(raw) < 1_500_000_000:
+                return True
+        except OSError:
+            pass
+    return False
+
+
 def create_semantic_embedder() -> Any:
-    if TextEmbedding is None:
+    if TextEmbedding is None or _is_low_ram_container():
         return None
     cache_dir = os.path.join(_BACKEND_DIR, ".fastembed_cache")
     os.makedirs(cache_dir, exist_ok=True)
@@ -114,7 +137,10 @@ def create_semantic_embedder() -> Any:
 def create_ocr_engine(lang: str = "en") -> Any:
     if RapidOCR is not None:
         with contextlib.redirect_stdout(sys.stderr):
-            return RapidOCR()
+            try:
+                return RapidOCR(use_cls=False)
+            except TypeError:
+                return RapidOCR()
     if PaddleOCR is not None:
         with contextlib.redirect_stdout(sys.stderr):
             try:

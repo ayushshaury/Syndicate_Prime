@@ -91,12 +91,21 @@ export function getOcrStatus() {
   };
 }
 
-class PaddleOcrWorkerPool {
-  constructor() {
+class OcrWorkerInstance {
+  constructor(onDispose) {
     this.proc = null;
     this.readyPromise = null;
     this.pending = new Map();
     this.idleTimer = null;
+    this.onDispose = onDispose;
+  }
+
+  get activeCount() {
+    return this.pending.size;
+  }
+
+  get isAlive() {
+    return Boolean(this.proc && !this.proc.killed);
   }
 
   scheduleIdleShutdown() {
@@ -105,7 +114,7 @@ class PaddleOcrWorkerPool {
     const ttlMs = os.totalmem() < 2 * 1024 ** 3 ? 45_000 : 300_000;
     this.idleTimer = setTimeout(() => {
       if (this.pending.size === 0 && this.proc) {
-        this.reset(new Error('PaddleOCR idle worker recycled'));
+        this.reset(new Error('OCR idle worker recycled'));
       }
     }, ttlMs);
     if (typeof this.idleTimer.unref === 'function') this.idleTimer.unref();
@@ -122,7 +131,7 @@ class PaddleOcrWorkerPool {
     }
 
     if (!fs.existsSync(WORKER_SCRIPT)) {
-      const err = new Error(`PaddleOCR worker script missing at ${WORKER_SCRIPT}`);
+      const err = new Error(`OCR worker script missing at ${WORKER_SCRIPT}`);
       err.status = 500;
       return Promise.reject(err);
     }
@@ -156,7 +165,7 @@ class PaddleOcrWorkerPool {
           this.reset();
           reject(
             new Error(
-              `Timed out waiting for PaddleOCR worker startup. ${stderrTail.slice(-3).join(' | ')}`
+              `Timed out waiting for OCR worker startup. ${stderrTail.slice(-3).join(' | ')}`
             )
           );
         }
@@ -186,7 +195,7 @@ class PaddleOcrWorkerPool {
           if (msg.ok) {
             entry.resolve(msg.data);
           } else {
-            const err = new Error(msg.error || 'PaddleOCR failed to process screenshot');
+            const err = new Error(msg.error || 'OCR worker failed to process screenshot');
             err.status = 500;
             entry.reject(err);
           }
@@ -198,7 +207,7 @@ class PaddleOcrWorkerPool {
         if (!settled) {
           settled = true;
           clearTimeout(startupTimer);
-          reject(new Error(`Failed to launch Python PaddleOCR (${pythonBin}): ${err.message}`));
+          reject(new Error(`Failed to launch Python OCR (${pythonBin}): ${err.message}`));
         }
         this.reset(err);
       });
@@ -208,16 +217,16 @@ class PaddleOcrWorkerPool {
         let exitErr;
         if (code === 137 || signal === 'SIGKILL') {
           exitErr = new Error(
-            'PaddleOCR worker stopped (out of memory / SIGKILL on server). Increase backend container RAM or deploy with backend/Dockerfile.'
+            'OCR worker stopped (out of memory / SIGKILL on server). Increase backend container RAM or deploy with backend/Dockerfile.'
           );
           exitErr.status = 503;
         } else if (/ModuleNotFoundError/i.test(tail)) {
           exitErr = new Error(
-            `PaddleOCR Python dependencies are not installed on the server (${tail}). Redeploy using build command "npm install && npm run setup:ocr -- --force" or backend/Dockerfile.`
+            `Python OCR dependencies are not installed on the server (${tail}). Redeploy using build command "npm install && npm run setup:ocr -- --force" or backend/Dockerfile.`
           );
           exitErr.status = 503;
         } else {
-          exitErr = new Error(`PaddleOCR Python worker exited (code ${code}): ${tail}`);
+          exitErr = new Error(`OCR Python worker exited (code ${code}): ${tail}`);
           exitErr.status = 500;
         }
 
@@ -249,9 +258,10 @@ class PaddleOcrWorkerPool {
     this.readyPromise = null;
     for (const [, entry] of this.pending) {
       clearTimeout(entry.timer);
-      entry.reject(reasonErr || new Error('PaddleOCR worker stopped'));
+      entry.reject(reasonErr || new Error('OCR worker stopped'));
     }
     this.pending.clear();
+    this.onDispose?.(this);
   }
 
   async warmup() {
@@ -261,7 +271,7 @@ class PaddleOcrWorkerPool {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error('PaddleOCR warmup timed out'));
+        reject(new Error('OCR warmup timed out'));
       }, 240000);
 
       this.pending.set(id, { resolve, reject, timer });
@@ -272,14 +282,14 @@ class PaddleOcrWorkerPool {
   async recognize(imagePath, roster = []) {
     await this.ensureStarted();
     if (!this.proc || !this.proc.stdin.writable) {
-      throw new Error('PaddleOCR worker stdin is not writable');
+      throw new Error('OCR worker stdin is not writable');
     }
 
     const id = randomUUID();
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        const err = new Error('PaddleOCR analysis timed out after 240s');
+        const err = new Error('OCR analysis timed out after 240s');
         err.status = 504;
         reject(err);
       }, 240000);
@@ -287,6 +297,44 @@ class PaddleOcrWorkerPool {
       this.pending.set(id, { resolve, reject, timer });
       this.proc.stdin.write(`${JSON.stringify({ id, imagePath, roster })}\n`);
     });
+  }
+}
+
+class PaddleOcrWorkerPool {
+  constructor() {
+    this.workers = [];
+    this.maxWorkers =
+      os.totalmem() < 2 * 1024 ** 3
+        ? 1
+        : Math.min(4, Math.max(2, Math.floor(os.cpus().length / 4)));
+  }
+
+  pickWorker() {
+    this.workers = this.workers.filter((w) => w.isAlive || w.readyPromise);
+    const idle = this.workers.find((w) => w.activeCount === 0);
+    if (idle) return idle;
+
+    if (this.workers.length < this.maxWorkers) {
+      const created = new OcrWorkerInstance((w) => {
+        this.workers = this.workers.filter((item) => item !== w);
+      });
+      this.workers.push(created);
+      return created;
+    }
+
+    return this.workers.reduce((best, cur) =>
+      cur.activeCount < best.activeCount ? cur : best
+    );
+  }
+
+  async warmup() {
+    const worker = this.pickWorker();
+    return worker.warmup();
+  }
+
+  async recognize(imagePath, roster = []) {
+    const worker = this.pickWorker();
+    return worker.recognize(imagePath, roster);
   }
 }
 

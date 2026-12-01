@@ -101,6 +101,93 @@ interface AdminMatchScannerProps {
   onResultSaved?: () => void;
 }
 
+interface TeamDraftState {
+  selectedFile: File | null;
+  previewUrl: string;
+  analyzing: boolean;
+  progress: number;
+  stage: string;
+  confidence: number | null;
+  error: string;
+  feedback: string;
+  placement: number;
+  teamKills: number;
+  teamDamage: number;
+  playerStats: PlayerMatchStat[];
+  ocrDone: boolean;
+  dirty: boolean;
+}
+
+function buildBaselineDraft(team: AdminTeam | null, match: AdminMatch | null): TeamDraftState {
+  if (!team) {
+    return {
+      selectedFile: null,
+      previewUrl: '',
+      analyzing: false,
+      progress: 0,
+      stage: '',
+      confidence: null,
+      error: '',
+      feedback: '',
+      placement: 1,
+      teamKills: 0,
+      teamDamage: 0,
+      playerStats: [],
+      ocrDone: false,
+      dirty: false,
+    };
+  }
+
+  const existing = match?.results.find((r) => r.teamId === team.id);
+  const defaultRosterStats: PlayerMatchStat[] = team.roster.map((p) => ({
+    playerId: p.id,
+    ign: p.ign,
+    ffUid: p.ffUid,
+    role: p.role,
+    kills: 0,
+    damage: 0,
+  }));
+
+  if (existing) {
+    return {
+      selectedFile: null,
+      previewUrl: '',
+      analyzing: false,
+      progress: 0,
+      stage: '',
+      confidence: null,
+      error: '',
+      feedback: '',
+      placement: existing.placement,
+      teamKills: existing.kills,
+      teamDamage: existing.damage || 0,
+      playerStats:
+        existing.playerStats && existing.playerStats.length > 0
+          ? existing.playerStats
+          : defaultRosterStats,
+      ocrDone: false,
+      dirty: false,
+    };
+  }
+
+  return {
+    selectedFile: null,
+    previewUrl: '',
+    analyzing: false,
+    progress: 0,
+    stage: '',
+    confidence: null,
+    error: '',
+    feedback: '',
+    placement: 1,
+    teamKills: 0,
+    teamDamage: 0,
+    playerStats: defaultRosterStats,
+    ocrDone: false,
+    dirty: false,
+  };
+}
+
 export function AdminMatchScanner({
   fixedEventId,
   onResultSaved,
@@ -120,23 +207,13 @@ export function AdminMatchScanner({
   const [newGroupNo, setNewGroupNo] = useState<string>('');
   const [creatingMatch, setCreatingMatch] = useState(false);
 
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState('');
-  const [analyzing, setAnalyzing] = useState(false);
-  const [ocrProgress, setOcrProgress] = useState(0);
-  const [ocrStage, setOcrStage] = useState('');
-  const [ocrConfidence, setOcrConfidence] = useState<number | null>(null);
+  const [teamDrafts, setTeamDrafts] = useState<Record<string, TeamDraftState>>({});
   const [ocrStatus, setOcrStatus] = useState<OcrEngineStatus | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const [placement, setPlacement] = useState(1);
-  const [teamKills, setTeamKills] = useState(0);
-  const [teamDamage, setTeamDamage] = useState(0);
-  const [playerStats, setPlayerStats] = useState<PlayerMatchStat[]>([]);
   const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState('');
-  const [error, setError] = useState('');
-  const preserveFeedbackRef = useRef(false);
+  const [savingAll, setSavingAll] = useState(false);
+  const [globalFeedback, setGlobalFeedback] = useState('');
+  const [globalError, setGlobalError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     apiFetch<OcrEngineStatus>('/admin/matches/ocr-status')
@@ -184,7 +261,7 @@ export function AdminMatchScanner({
       }
       return data;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load matches');
+      setGlobalError(err instanceof Error ? err.message : 'Failed to load matches');
       return null;
     }
   }, []);
@@ -219,62 +296,69 @@ export function AdminMatchScanner({
     [filteredTeams, eventData, selectedTeamId]
   );
 
-  useEffect(() => {
-    if (!currentTeam) return;
-    const existing = currentMatch?.results.find((r) => r.teamId === currentTeam.id);
+  const makeDraftKey = (matchId: string, teamId: string) => `${matchId}:${teamId}`;
 
-    if (preserveFeedbackRef.current) {
-      preserveFeedbackRef.current = false;
-    } else {
-      setFeedback('');
-    }
-    setError('');
-    setSelectedFile(null);
-    setOcrProgress(0);
-    setOcrStage('');
-    setOcrConfidence(null);
-    setPreviewUrl('');
+  const getDraftFor = useCallback(
+    (team: AdminTeam | null, match: AdminMatch | null): TeamDraftState => {
+      if (!team || !match) return buildBaselineDraft(team, match);
+      const key = `${match.id}:${team.id}`;
+      return teamDrafts[key] || buildBaselineDraft(team, match);
+    },
+    [teamDrafts]
+  );
 
-    if (existing) {
-      setPlacement(existing.placement);
-      setTeamKills(existing.kills);
-      setTeamDamage(existing.damage || 0);
-      if (existing.playerStats && existing.playerStats.length > 0) {
-        setPlayerStats(existing.playerStats);
-      } else {
-        setPlayerStats(
-          currentTeam.roster.map((p) => ({
-            playerId: p.id,
-            ign: p.ign,
-            ffUid: p.ffUid,
-            role: p.role,
-            kills: 0,
-            damage: 0,
-          }))
-        );
-      }
-    } else {
-      setPlacement(1);
-      setTeamKills(0);
-      setTeamDamage(0);
-      setPlayerStats(
-        currentTeam.roster.map((p) => ({
-          playerId: p.id,
-          ign: p.ign,
-          ffUid: p.ffUid,
-          role: p.role,
-          kills: 0,
-          damage: 0,
-        }))
-      );
-    }
-  }, [currentTeam, currentMatch]);
+  const updateTeamDraft = useCallback(
+    (
+      team: AdminTeam,
+      match: AdminMatch,
+      updater: Partial<TeamDraftState> | ((prev: TeamDraftState) => TeamDraftState)
+    ) => {
+      const key = `${match.id}:${team.id}`;
+      setTeamDrafts((prev) => {
+        const base = prev[key] || buildBaselineDraft(team, match);
+        const next = typeof updater === 'function' ? updater(base) : { ...base, ...updater };
+        return { ...prev, [key]: next };
+      });
+    },
+    []
+  );
+
+  const activeDraft = useMemo(
+    () => getDraftFor(currentTeam, currentMatch),
+    [getDraftFor, currentTeam, currentMatch]
+  );
+
+  const selectedFile = activeDraft.selectedFile;
+  const previewUrl = activeDraft.previewUrl;
+  const analyzing = activeDraft.analyzing;
+  const ocrProgress = activeDraft.progress;
+  const ocrStage = activeDraft.stage;
+  const ocrConfidence = activeDraft.confidence;
+  const placement = activeDraft.placement;
+  const teamKills = activeDraft.teamKills;
+  const teamDamage = activeDraft.teamDamage;
+  const playerStats = activeDraft.playerStats;
+  const feedback = activeDraft.feedback || globalFeedback;
+  const error = activeDraft.error || globalError;
+
+  const setPlacement = (val: number) => {
+    if (!currentTeam || !currentMatch) return;
+    updateTeamDraft(currentTeam, currentMatch, { placement: val, dirty: true });
+  };
+  const setTeamKills = (val: number) => {
+    if (!currentTeam || !currentMatch) return;
+    updateTeamDraft(currentTeam, currentMatch, { teamKills: val, dirty: true });
+  };
+  const setTeamDamage = (val: number) => {
+    if (!currentTeam || !currentMatch) return;
+    updateTeamDraft(currentTeam, currentMatch, { teamDamage: val, dirty: true });
+  };
 
   const handleCreateMatch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEventId) return;
     setCreatingMatch(true);
-    setError('');
+    setGlobalError('');
     try {
       const res = await apiFetch<{ match: AdminMatch }>('/admin/matches', {
         method: 'POST',
@@ -292,42 +376,57 @@ export function AdminMatchScanner({
       setShowNewMatchForm(false);
       if (newGroupNo) setPoolFilter(newGroupNo);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create match');
+      setGlobalError(err instanceof Error ? err.message : 'Failed to create match');
     } finally {
       setCreatingMatch(false);
     }
   };
 
-  const handleScreenshotUpload = async (file: File) => {
-    if (!currentTeam) return;
+  const handleScreenshotUpload = async (
+    file: File,
+    targetTeam: AdminTeam | null = currentTeam,
+    targetMatch: AdminMatch | null = currentMatch
+  ) => {
+    if (!targetTeam || !targetMatch) return;
     const url = URL.createObjectURL(file);
-    setSelectedFile(file);
-    setPreviewUrl(url);
-    setAnalyzing(true);
-    setOcrProgress(18);
-    setOcrStage('Uploading screenshot...');
-    setError('');
-    setFeedback('');
+    setGlobalError('');
+    setGlobalFeedback('');
+
+    updateTeamDraft(targetTeam, targetMatch, {
+      selectedFile: file,
+      previewUrl: url,
+      analyzing: true,
+      progress: 18,
+      stage: 'Uploading screenshot...',
+      error: '',
+      feedback: '',
+      ocrDone: false,
+    });
 
     const progressTimer = setInterval(() => {
-      setOcrProgress((prev) => {
-        if (prev >= 90) return prev;
-        const next = prev < 45 ? prev + 14 : prev < 75 ? prev + 9 : prev + 3;
-        if (next >= 70) {
-          setOcrStage('Matching saved roster & kills...');
-        } else if (next >= 40) {
-          setOcrStage('Detecting standing, kills & damage...');
-        }
-        return Math.min(90, next);
+      updateTeamDraft(targetTeam, targetMatch, (prev) => {
+        if (!prev.analyzing || prev.progress >= 90) return prev;
+        const next = prev.progress < 45 ? prev.progress + 14 : prev.progress < 75 ? prev.progress + 9 : prev.progress + 3;
+        const stage =
+          next >= 70
+            ? 'Matching saved roster & kills...'
+            : next >= 40
+            ? 'Detecting standing, kills & damage...'
+            : prev.stage;
+        return {
+          ...prev,
+          progress: Math.min(90, next),
+          stage,
+        };
       });
-    }, 650);
+    }, 600);
 
     try {
       const fd = new FormData();
       fd.append('screenshot', file);
-      fd.append('teamId', currentTeam.id);
-      fd.append('teamName', currentTeam.name);
-      fd.append('teamTag', currentTeam.tag);
+      fd.append('teamId', targetTeam.id);
+      fd.append('teamName', targetTeam.name);
+      fd.append('teamTag', targetTeam.tag);
 
       const res = await apiFetch<OcrAnalysisResponse>('/admin/matches/analyze-screenshot', {
         method: 'POST',
@@ -335,52 +434,75 @@ export function AdminMatchScanner({
       });
 
       clearInterval(progressTimer);
-      setOcrProgress(100);
-      setOcrStage('Extraction complete');
 
       const statsList = res.playerStats || [];
       const sumKills = statsList.reduce((sum, p) => sum + (Number(p.kills) || 0), 0);
       const sumDamage = statsList.reduce((sum, p) => sum + (Number(p.damage) || 0), 0);
-      const finalKills = statsList.length > 0 ? Math.max(Number(res.kills || 0), sumKills) : Number(res.kills || 0);
-      const finalDamage = statsList.length > 0 ? Math.max(Number(res.damage || 0), sumDamage) : Number(res.damage || 0);
-
-      setPlacement(res.placement);
-      setTeamKills(finalKills);
-      setTeamDamage(finalDamage);
-      if (statsList.length > 0) {
-        setPlayerStats(statsList);
-      }
-      setOcrConfidence(res.confidence);
+      const finalKills =
+        statsList.length > 0 ? Math.max(Number(res.kills || 0), sumKills) : Number(res.kills || 0);
+      const finalDamage =
+        statsList.length > 0 ? Math.max(Number(res.damage || 0), sumDamage) : Number(res.damage || 0);
       const matchedCount = statsList.filter((p) => (p.matchedConfidence || 0) >= 0.35).length;
-      setFeedback(
-        `Extracted #${res.placement} standing · ${finalKills} team kills · ${finalDamage} team damage (${matchedCount}/${statsList.length} players matched). Review and click Save to update the live leaderboard.`
-      );
+
+      updateTeamDraft(targetTeam, targetMatch, (prev) => ({
+        ...prev,
+        analyzing: false,
+        progress: 100,
+        stage: 'Extraction complete',
+        placement: res.placement,
+        teamKills: finalKills,
+        teamDamage: finalDamage,
+        playerStats: statsList.length > 0 ? statsList : prev.playerStats,
+        confidence: res.confidence,
+        ocrDone: true,
+        dirty: true,
+        error: '',
+        feedback: `Extracted #${res.placement} standing · ${finalKills} team kills · ${finalDamage} team damage (${matchedCount}/${statsList.length} players matched). Review and click Save to update the live leaderboard.`,
+      }));
     } catch (err) {
       clearInterval(progressTimer);
-      setOcrProgress(0);
-      setOcrStage('');
-      setError(err instanceof Error ? err.message : 'Screenshot analysis failed');
+      updateTeamDraft(targetTeam, targetMatch, {
+        analyzing: false,
+        progress: 0,
+        stage: '',
+        error: err instanceof Error ? err.message : 'Screenshot analysis failed',
+      });
     } finally {
       clearInterval(progressTimer);
-      setAnalyzing(false);
     }
   };
 
   const syncTotalsFromPlayers = (list: PlayerMatchStat[] = playerStats) => {
-    setTeamKills(list.reduce((sum, p) => sum + (Number(p.kills) || 0), 0));
-    setTeamDamage(list.reduce((sum, p) => sum + (Number(p.damage) || 0), 0));
+    if (!currentTeam || !currentMatch) return;
+    updateTeamDraft(currentTeam, currentMatch, {
+      teamKills: list.reduce((sum, p) => sum + (Number(p.kills) || 0), 0),
+      teamDamage: list.reduce((sum, p) => sum + (Number(p.damage) || 0), 0),
+      dirty: true,
+    });
   };
 
   const updatePlayerStat = (idx: number, field: 'kills' | 'damage' | 'ign', value: number | string) => {
-    const next = playerStats.map((p, i) => {
-      if (i !== idx) return p;
-      if (field === 'ign') return { ...p, ign: String(value) };
-      return { ...p, [field]: Math.max(0, Number(value) || 0) };
+    if (!currentTeam || !currentMatch) return;
+    updateTeamDraft(currentTeam, currentMatch, (prev) => {
+      const next = prev.playerStats.map((p, i) => {
+        if (i !== idx) return p;
+        if (field === 'ign') return { ...p, ign: String(value) };
+        return { ...p, [field]: Math.max(0, Number(value) || 0) };
+      });
+      return {
+        ...prev,
+        playerStats: next,
+        teamKills:
+          field === 'kills' || field === 'damage'
+            ? next.reduce((sum, p) => sum + (Number(p.kills) || 0), 0)
+            : prev.teamKills,
+        teamDamage:
+          field === 'kills' || field === 'damage'
+            ? next.reduce((sum, p) => sum + (Number(p.damage) || 0), 0)
+            : prev.teamDamage,
+        dirty: true,
+      };
     });
-    setPlayerStats(next);
-    if (field === 'kills' || field === 'damage') {
-      syncTotalsFromPlayers(next);
-    }
   };
 
   const killMultiplier = eventData?.event?.scoringConfig?.killPoints ?? 1;
@@ -392,8 +514,9 @@ export function AdminMatchScanner({
   const handleSaveTeamResult = async (advanceToNext = true) => {
     if (!currentMatch || !currentTeam) return;
     setSaving(true);
-    setError('');
-    setFeedback('');
+    setGlobalError('');
+    setGlobalFeedback('');
+    updateTeamDraft(currentTeam, currentMatch, { error: '', feedback: '' });
 
     try {
       const saveRes = await apiFetch<{
@@ -423,7 +546,13 @@ export function AdminMatchScanner({
         ? ` — Leaderboard updated: Rank #${saveRes.teamStanding.rank} (${saveRes.teamStanding.totalPoints} PTS, ${saveRes.teamStanding.kills} Kills)`
         : ' — Live leaderboard updated';
       const savedBanner = `Saved [${currentTeam.tag}] ${currentTeam.name} (#${placement}, ${teamKills} K, ${teamDamage} DMG, ${previewTotalPts} PTS)${standingNote}.`;
-      setFeedback(savedBanner);
+      setGlobalFeedback(savedBanner);
+
+      updateTeamDraft(currentTeam, currentMatch, {
+        ocrDone: false,
+        dirty: false,
+        feedback: savedBanner,
+      });
 
       if (advanceToNext) {
         const refreshedMatch =
@@ -435,15 +564,71 @@ export function AdminMatchScanner({
             !refreshedMatch.results.some((r) => r.teamId === t.id)
         );
         if (nextPending) {
-          preserveFeedbackRef.current = true;
           setSelectedTeamId(nextPending.id);
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save result');
+      const msg = err instanceof Error ? err.message : 'Failed to save result';
+      updateTeamDraft(currentTeam, currentMatch, { error: msg });
     } finally {
       setSaving(false);
     }
+  };
+
+  const readyToSaveTeams = useMemo(() => {
+    if (!currentMatch || !eventData?.teams) return [];
+    return eventData.teams.filter((t) => {
+      const d = teamDrafts[makeDraftKey(currentMatch.id, t.id)];
+      return Boolean(d && d.ocrDone && !d.analyzing);
+    });
+  }, [currentMatch, eventData, teamDrafts]);
+
+  const activeScanCount = useMemo(() => {
+    if (!currentMatch || !eventData?.teams) return 0;
+    return eventData.teams.filter((t) => {
+      const d = teamDrafts[makeDraftKey(currentMatch.id, t.id)];
+      return Boolean(d?.analyzing);
+    }).length;
+  }, [currentMatch, eventData, teamDrafts]);
+
+  const handleSaveAllReady = async () => {
+    if (!currentMatch || readyToSaveTeams.length === 0) return;
+    setSavingAll(true);
+    setGlobalError('');
+    setGlobalFeedback('');
+
+    let savedOk = 0;
+    for (const t of readyToSaveTeams) {
+      const key = makeDraftKey(currentMatch.id, t.id);
+      const d = teamDrafts[key];
+      if (!d) continue;
+      try {
+        await apiFetch(`/admin/matches/${currentMatch.id}/team-result`, {
+          method: 'POST',
+          body: JSON.stringify({
+            teamId: t.id,
+            placement: Number(d.placement),
+            kills: Number(d.teamKills),
+            damage: Number(d.teamDamage),
+            playerStats: d.playerStats,
+            autoPublish: true,
+          }),
+        });
+        savedOk += 1;
+        updateTeamDraft(t, currentMatch, { ocrDone: false, dirty: false });
+      } catch (err) {
+        updateTeamDraft(t, currentMatch, {
+          error: err instanceof Error ? err.message : 'Save failed',
+        });
+      }
+    }
+
+    await loadEventMatches(selectedEventId);
+    onResultSaved?.();
+    setGlobalFeedback(
+      `Saved ${savedOk} extracted team result${savedOk === 1 ? '' : 's'} and updated the live leaderboard.`
+    );
+    setSavingAll(false);
   };
 
   const savedCount = currentMatch?.results.length ?? 0;
@@ -598,9 +783,16 @@ export function AdminMatchScanner({
           <div className="sp-card sp-bracket-tl !transform-none flex flex-col overflow-hidden lg:col-span-4">
             <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#080607]/60 px-4 py-3.5">
               <div>
-                <h2 className="font-heading text-sm text-white">
-                  SQUAD QUEUE ({savedCount}/{totalTeams})
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-heading text-sm text-white">
+                    SQUAD QUEUE ({savedCount}/{totalTeams})
+                  </h2>
+                  {activeScanCount > 0 && (
+                    <span className="rounded-full bg-[#ffb020]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#ffb020]">
+                      {activeScanCount} Scanning
+                    </span>
+                  )}
+                </div>
                 <p className="text-[11px] text-[var(--sp-muted)]">
                   D{currentMatch.day} · Match {currentMatch.matchNo} · {currentMatch.map}
                 </p>
@@ -622,35 +814,54 @@ export function AdminMatchScanner({
             <div className="max-h-[580px] divide-y divide-white/[0.06] overflow-y-auto">
               {filteredTeams.map((t) => {
                 const res = currentMatch.results.find((r) => r.teamId === t.id);
+                const draft = teamDrafts[makeDraftKey(currentMatch.id, t.id)];
                 const active = currentTeam?.id === t.id;
                 return (
                   <button
                     key={t.id}
                     type="button"
                     onClick={() => setSelectedTeamId(t.id)}
-                    className={`flex w-full cursor-pointer items-center justify-between border-l-2 px-4 py-3 text-left transition-colors ${
+                    className={`block w-full cursor-pointer border-l-2 px-4 py-3 text-left transition-colors ${
                       active
                         ? 'border-[var(--sp-red)] bg-[var(--sp-red)]/12'
                         : 'border-transparent hover:bg-white/[0.03]'
                     }`}
                   >
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-white">
-                        <span className="font-numeric text-[var(--sp-red)]">[{t.tag}]</span>{' '}
-                        {t.name}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-[var(--sp-muted)]">
-                        {t.roster.length} players · Pool {String.fromCharCode(64 + (t.groupNo || 1))}
-                      </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-white">
+                          <span className="font-numeric text-[var(--sp-red)]">[{t.tag}]</span>{' '}
+                          {t.name}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[var(--sp-muted)]">
+                          {t.roster.length} players · Pool {String.fromCharCode(64 + (t.groupNo || 1))}
+                        </p>
+                      </div>
+                      {draft?.analyzing ? (
+                        <span className="ml-2 shrink-0 rounded-full border border-[#ffb020]/50 bg-[#ffb020]/15 px-2.5 py-0.5 font-numeric text-[10px] font-bold text-[#ffb020]">
+                          Scanning {draft.progress}%
+                        </span>
+                      ) : draft?.ocrDone ? (
+                        <span className="ml-2 shrink-0 rounded-full border border-sky-400/50 bg-sky-500/15 px-2.5 py-0.5 font-numeric text-[10px] font-bold text-sky-300">
+                          Ready · #{draft.placement} · {draft.teamKills}K
+                        </span>
+                      ) : res ? (
+                        <span className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-numeric text-[10px] font-bold text-emerald-300">
+                          <CheckCircle2 className="h-3 w-3" />#{res.placement} · {res.points}p
+                        </span>
+                      ) : (
+                        <span className="ml-2 shrink-0 rounded-full border border-[#ffb020]/35 bg-[#ffb020]/10 px-2 py-0.5 text-[10px] font-bold uppercase text-[#ffb020]">
+                          Pending
+                        </span>
+                      )}
                     </div>
-                    {res ? (
-                      <span className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-numeric text-[10px] font-bold text-emerald-300">
-                        <CheckCircle2 className="h-3 w-3" />#{res.placement} · {res.points}p
-                      </span>
-                    ) : (
-                      <span className="ml-2 shrink-0 rounded-full border border-[#ffb020]/35 bg-[#ffb020]/10 px-2 py-0.5 text-[10px] font-bold uppercase text-[#ffb020]">
-                        Pending
-                      </span>
+                    {draft?.analyzing && (
+                      <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[var(--sp-red)] to-[#ffb020] transition-all duration-300"
+                          style={{ width: `${draft.progress}%` }}
+                        />
+                      </div>
                     )}
                   </button>
                 );
@@ -661,6 +872,21 @@ export function AdminMatchScanner({
                 </p>
               )}
             </div>
+
+            {readyToSaveTeams.length > 0 && (
+              <div className="border-t border-white/10 bg-[#080607]/80 p-3">
+                <button
+                  type="button"
+                  disabled={savingAll}
+                  onClick={handleSaveAllReady}
+                  className="sp-clay-pill w-full cursor-pointer py-2 text-[11px] font-bold uppercase tracking-wider disabled:opacity-50"
+                >
+                  {savingAll
+                    ? 'Saving All Ready Squads...'
+                    : `Save All Ready (${readyToSaveTeams.length})`}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Right Panel: Screenshot OCR & Score Sheet */}
@@ -719,7 +945,10 @@ export function AdminMatchScanner({
                       className="hidden"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
-                        if (file) handleScreenshotUpload(file);
+                        if (file && currentTeam && currentMatch) {
+                          handleScreenshotUpload(file, currentTeam, currentMatch);
+                        }
+                        e.target.value = '';
                       }}
                     />
                   </label>
