@@ -4,11 +4,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import {
   CheckCircle2,
-  Cpu,
   ExternalLink,
   Plus,
   ScanSearch,
-  Sparkles,
   Upload,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
@@ -122,13 +120,14 @@ export function AdminMatchScanner({
   const [newGroupNo, setNewGroupNo] = useState<string>('');
   const [creatingMatch, setCreatingMatch] = useState(false);
 
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
-  const [ocrEngine, setOcrEngine] = useState('');
+  const [ocrProgress, setOcrProgress] = useState(0);
+  const [ocrStage, setOcrStage] = useState('');
   const [ocrConfidence, setOcrConfidence] = useState<number | null>(null);
-  const [rawOcrText, setRawOcrText] = useState('');
-  const [showRawText, setShowRawText] = useState(false);
   const [ocrStatus, setOcrStatus] = useState<OcrEngineStatus | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [placement, setPlacement] = useState(1);
   const [teamKills, setTeamKills] = useState(0);
@@ -230,9 +229,10 @@ export function AdminMatchScanner({
       setFeedback('');
     }
     setError('');
-    setOcrEngine('');
+    setSelectedFile(null);
+    setOcrProgress(0);
+    setOcrStage('');
     setOcrConfidence(null);
-    setRawOcrText('');
     setPreviewUrl('');
 
     if (existing) {
@@ -301,10 +301,26 @@ export function AdminMatchScanner({
   const handleScreenshotUpload = async (file: File) => {
     if (!currentTeam) return;
     const url = URL.createObjectURL(file);
+    setSelectedFile(file);
     setPreviewUrl(url);
     setAnalyzing(true);
+    setOcrProgress(18);
+    setOcrStage('Uploading screenshot...');
     setError('');
     setFeedback('');
+
+    const progressTimer = setInterval(() => {
+      setOcrProgress((prev) => {
+        if (prev >= 90) return prev;
+        const next = prev < 45 ? prev + 14 : prev < 75 ? prev + 9 : prev + 3;
+        if (next >= 70) {
+          setOcrStage('Matching saved roster & kills...');
+        } else if (next >= 40) {
+          setOcrStage('Detecting standing, kills & damage...');
+        }
+        return Math.min(90, next);
+      });
+    }, 650);
 
     try {
       const fd = new FormData();
@@ -318,6 +334,10 @@ export function AdminMatchScanner({
         body: fd,
       });
 
+      clearInterval(progressTimer);
+      setOcrProgress(100);
+      setOcrStage('Extraction complete');
+
       const statsList = res.playerStats || [];
       const sumKills = statsList.reduce((sum, p) => sum + (Number(p.kills) || 0), 0);
       const sumDamage = statsList.reduce((sum, p) => sum + (Number(p.damage) || 0), 0);
@@ -330,16 +350,18 @@ export function AdminMatchScanner({
       if (statsList.length > 0) {
         setPlayerStats(statsList);
       }
-      setOcrEngine(res.engine);
       setOcrConfidence(res.confidence);
-      setRawOcrText(res.rawText || '');
       const matchedCount = statsList.filter((p) => (p.matchedConfidence || 0) >= 0.35).length;
       setFeedback(
-        `PaddleOCR filled #${res.placement} standing · ${finalKills} team kills · ${finalDamage} team damage (${matchedCount}/${statsList.length} players matched). Review and click Save to update the live leaderboard.`
+        `Extracted #${res.placement} standing · ${finalKills} team kills · ${finalDamage} team damage (${matchedCount}/${statsList.length} players matched). Review and click Save to update the live leaderboard.`
       );
     } catch (err) {
+      clearInterval(progressTimer);
+      setOcrProgress(0);
+      setOcrStage('');
       setError(err instanceof Error ? err.message : 'Screenshot analysis failed');
     } finally {
+      clearInterval(progressTimer);
       setAnalyzing(false);
     }
   };
@@ -666,21 +688,24 @@ export function AdminMatchScanner({
                   </div>
                 </div>
 
-                {/* Screenshot Dropzone + Preview Equal Height Row */}
+                {/* Screenshot Dropzone + Preview / Match Progress Row */}
                 <div className="grid gap-4 md:grid-cols-2">
                   <label className="flex h-44 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-[var(--sp-red)]/50 bg-[#080607]/75 p-5 text-center transition-colors hover:border-[var(--sp-red)] hover:bg-[var(--sp-red)]/5">
                     {analyzing ? (
                       <>
                         <ScanSearch className="h-7 w-7 animate-pulse text-[#ffb020]" />
                         <p className="mt-2 text-xs font-bold text-white">
-                          Running PaddleOCR Extraction...
+                          {ocrStage || 'Scanning Screenshot...'}
+                        </p>
+                        <p className="mt-1 font-numeric text-[11px] font-bold text-[#ffb020]">
+                          {ocrProgress}%
                         </p>
                       </>
                     ) : (
                       <>
                         <Upload className="h-7 w-7 text-[var(--sp-red)]" />
                         <p className="mt-2 text-xs font-bold text-white">
-                          Upload Post-Match Screenshot
+                          {selectedFile ? selectedFile.name : 'Upload Post-Match Screenshot'}
                         </p>
                         <p className="mt-1 text-[11px] text-[var(--sp-muted)]">
                           Extracts standing, player names, kills &amp; damage
@@ -688,6 +713,7 @@ export function AdminMatchScanner({
                       </>
                     )}
                     <input
+                      ref={fileInputRef}
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
                       className="hidden"
@@ -711,24 +737,24 @@ export function AdminMatchScanner({
                     <div className="flex h-44 flex-col justify-between rounded-lg border border-white/10 bg-[#080607]/65 p-4 text-xs text-[var(--sp-muted)]">
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="flex items-center gap-1.5 font-bold text-white">
-                            <Cpu className="h-4 w-4 text-[#ffb020]" />
-                            PaddleOCR Engine
-                          </span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                              ocrStatus?.configured !== false
-                                ? 'bg-emerald-500/15 text-emerald-300'
-                                : 'bg-[#ffb020]/15 text-[#ffb020]'
-                            }`}
-                          >
-                            {ocrStatus?.configured === false ? 'Setup Needed' : 'Ready'}
+                          <span className="font-bold text-white">Match Extraction Progress</span>
+                          <span className="font-numeric text-[11px] font-bold text-[#ffb020]">
+                            {totalTeams > 0 ? Math.round((savedCount / totalTeams) * 100) : 0}%
                           </span>
                         </div>
-                        <p className="mt-2 leading-relaxed">
-                          Powered by Python <strong className="text-white">PaddleOCR</strong> (
-                          {ocrStatus?.lang || 'en'}). Saving updates player kills, damage, team
-                          points, and the live leaderboard immediately.
+                        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-[var(--sp-red)] to-[#ffb020] transition-all duration-300"
+                            style={{
+                              width: `${totalTeams > 0 ? Math.round((savedCount / totalTeams) * 100) : 0}%`,
+                            }}
+                          />
+                        </div>
+                        <p className="mt-2.5 leading-relaxed">
+                          <strong className="text-white">{savedCount}</strong> of{' '}
+                          <strong className="text-white">{totalTeams}</strong> squads scored in
+                          Match {currentMatch.matchNo}. Saving updates player kills, damage, and the
+                          live leaderboard immediately.
                         </p>
                       </div>
                       {ocrStatus?.message && !ocrStatus.configured && (
@@ -738,30 +764,55 @@ export function AdminMatchScanner({
                   )}
                 </div>
 
-                {ocrEngine && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#ffb020]/30 bg-[#ffb020]/5 px-4 py-2 text-xs">
-                    <span className="flex items-center gap-2 text-[#ffb020]">
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <strong>{ocrEngine}</strong>
-                      {ocrConfidence !== null && ` · ${Math.round(ocrConfidence * 100)}% confidence`}
-                    </span>
-                    {rawOcrText && (
-                      <button
-                        type="button"
-                        onClick={() => setShowRawText((s) => !s)}
-                        className="cursor-pointer font-bold uppercase tracking-wider text-white/80 underline"
-                      >
-                        {showRawText ? 'Hide Raw OCR' : 'Inspect Raw OCR'}
-                      </button>
-                    )}
+                {/* Live OCR Progress Bar & Dedicated Fetch Kills Button */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#080607]/75 px-4 py-3">
+                  <div className="min-w-[200px] flex-1 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-white">
+                        {analyzing
+                          ? ocrStage || 'Scanning screenshot...'
+                          : ocrProgress === 100
+                          ? `Scan complete${ocrConfidence !== null ? ` · ${Math.round(ocrConfidence * 100)}% accuracy` : ''}`
+                          : selectedFile
+                          ? `Ready to extract: ${selectedFile.name}`
+                          : 'Upload a screenshot or click Fetch Kills & Stats'}
+                      </span>
+                      <span className="font-numeric font-bold text-[#ffb020]">
+                        {analyzing ? `${ocrProgress}%` : ocrProgress === 100 ? '100%' : '0%'}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          ocrProgress === 100
+                            ? 'bg-emerald-400'
+                            : 'bg-gradient-to-r from-[var(--sp-red)] to-[#ffb020]'
+                        }`}
+                        style={{ width: `${ocrProgress}%` }}
+                      />
+                    </div>
                   </div>
-                )}
 
-                {showRawText && rawOcrText && (
-                  <pre className="max-h-32 overflow-auto rounded-lg border border-white/10 bg-[#080607] p-3 text-[11px] text-[var(--sp-muted)]">
-                    {rawOcrText}
-                  </pre>
-                )}
+                  <button
+                    type="button"
+                    disabled={analyzing}
+                    onClick={() => {
+                      if (selectedFile) {
+                        handleScreenshotUpload(selectedFile);
+                      } else {
+                        fileInputRef.current?.click();
+                      }
+                    }}
+                    className="sp-clay-pill shrink-0 cursor-pointer px-4 py-2 text-[11px] font-bold uppercase tracking-wider disabled:opacity-50"
+                  >
+                    <ScanSearch className="h-3.5 w-3.5" />
+                    {analyzing
+                      ? 'Fetching Kills...'
+                      : selectedFile
+                      ? 'Re-Fetch Kills & Stats'
+                      : 'Fetch Kills & Stats'}
+                  </button>
+                </div>
 
                 {/* Team Position, Kills & Damage Inputs */}
                 <div className="grid gap-3 sm:grid-cols-3">

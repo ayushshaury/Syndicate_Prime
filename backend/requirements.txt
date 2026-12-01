@@ -1,4 +1,7 @@
 paddlepaddle
 paddleocr
+rapidocr-onnxruntime
+onnxruntime
+fastembed
 pillow
 numpy

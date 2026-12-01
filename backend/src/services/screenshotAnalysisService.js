@@ -49,12 +49,16 @@ function probePythonOcr(pythonBin) {
     return cachedProbeResult;
   }
 
-  const probe = spawnSync(pythonBin, ['-c', 'import PIL, numpy, cv2, paddleocr'], {
-    cwd: BACKEND_ROOT,
-    env: buildWorkerEnv(),
-    encoding: 'utf8',
-    timeout: 15000,
-  });
+  const probe = spawnSync(
+    pythonBin,
+    ['-c', 'import PIL, numpy, cv2\ntry:\n import rapidocr_onnxruntime\nexcept ImportError:\n import paddleocr'],
+    {
+      cwd: BACKEND_ROOT,
+      env: buildWorkerEnv(),
+      encoding: 'utf8',
+      timeout: 15000,
+    }
+  );
 
   const ok = probe.status === 0;
   const errDetail = (probe.stderr || probe.error?.message || '').trim().split('\n').slice(-1)[0] || '';

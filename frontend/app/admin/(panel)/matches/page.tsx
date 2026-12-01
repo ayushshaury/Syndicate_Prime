@@ -12,15 +12,15 @@ export default function AdminMatchesPage() {
         <div>
           <span className="sp-eyebrow text-[#ffb020]">
             <ScanLine className="h-3.5 w-3.5" />
-            PaddleOCR Scoreboard Extractor
+            Automated Scoreboard Extractor
           </span>
           <h1 className="font-heading mt-1.5 text-2xl text-[#f3dcdc] md:text-3xl">
-            MATCH RESULTS &amp; <span className="text-[var(--sp-red)]">PADDLEOCR</span>
+            MATCH RESULTS &amp; <span className="text-[var(--sp-red)]">SCORE SCANNER</span>
           </h1>
           <p className="mt-1 max-w-2xl text-xs text-[var(--sp-muted)]">
             Upload each registered team&apos;s post-match screenshot to detect team standings, player
-            names, kill counts, and damage values with PaddleOCR, automatically updating the
-            leaderboard and player stats.
+            names, kill counts, and damage values automatically, updating the leaderboard and player
+            stats on save.
           </p>
         </div>
 
