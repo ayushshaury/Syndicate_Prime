@@ -4,6 +4,7 @@ import sys
 import json
 import argparse
 import contextlib
+import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
 _BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -20,8 +21,17 @@ import numpy as np  # noqa: E402
 from paddleocr import PaddleOCR  # noqa: E402
 
 
+_LEET_MAP = str.maketrans({"@": "a", "$": "s", "4": "a", "3": "e", "1": "i", "0": "o", "5": "s", "7": "t"})
+
+
 def normalize_text(value: str = "") -> str:
-    return re.sub(r"[^a-z0-9]", "", str(value or "").lower())
+    decomposed = unicodedata.normalize("NFKD", str(value or ""))
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return re.sub(r"[^a-z0-9]", "", stripped.lower())
+
+
+def _normalize_ocr_fuzzy(value: str = "") -> str:
+    return normalize_text(value).translate(_LEET_MAP)
 
 
 def levenshtein(a: str, b: str) -> int:
@@ -49,10 +59,17 @@ def similarity(a: str, b: str) -> float:
         return 0.0
     if na == nb:
         return 1.0
-    if na in nb or nb in na:
-        return 0.86
+    fa = _normalize_ocr_fuzzy(a)
+    fb = _normalize_ocr_fuzzy(b)
+    if fa == fb and fa:
+        return 0.96
+    if (len(na) >= 3 and len(nb) >= 3) and (na in nb or nb in na or fa in fb or fb in fa):
+        ratio = min(len(na), len(nb)) / max(len(na), len(nb))
+        return round(0.75 + 0.2 * ratio, 4)
     max_len = max(len(na), len(nb))
-    return max(0.0, 1.0 - levenshtein(na, nb) / max_len)
+    dist_base = max(0.0, 1.0 - levenshtein(na, nb) / max_len)
+    dist_fuzzy = max(0.0, 1.0 - levenshtein(fa, fb) / max(len(fa), len(fb))) * 0.95
+    return max(dist_base, dist_fuzzy)
 
 
 def create_ocr_engine(lang: str = "en") -> PaddleOCR:
@@ -66,7 +83,7 @@ def create_ocr_engine(lang: str = "en") -> PaddleOCR:
                 use_doc_orientation_classify=False,
                 use_doc_unwarping=False,
                 use_textline_orientation=False,
-                text_det_limit_side_len=1600,
+                text_det_limit_side_len=1280,
                 text_det_thresh=0.20,
                 text_det_box_thresh=0.30,
                 text_det_unclip_ratio=1.75,
@@ -94,8 +111,8 @@ def _prepare_bgr_image(image_path: str) -> Tuple[Any, int, int]:
         with Image.open(image_path) as im:
             rgb = im.convert("RGB")
             w, h = rgb.size
-            if w < 1400:
-                scale = 2.0 if w < 900 else 1.6
+            if w < 1200:
+                scale = min(1.85, 1340.0 / float(max(w, 1)))
                 rgb = rgb.resize((int(w * scale), int(h * scale)), Image.Resampling.BICUBIC)
             w_out, h_out = rgb.size
             bgr = np.array(rgb)[:, :, ::-1].copy()
@@ -569,28 +586,34 @@ def extract_scoreboard(
         if parsed_row:
             candidate_rows.append(parsed_row)
 
-    used_indices = set()
-    player_stats: List[Dict[str, Any]] = []
-
-    for member in roster:
-        best_idx = -1
-        best_sim = 0.0
+    # Global optimal matching: evaluate all (roster_idx, cand_idx) pairs sorted descending
+    scored_pairs: List[Tuple[float, int, int]] = []
+    for r_idx, member in enumerate(roster):
         member_ign = str(member.get("ign") or "")
-
-        for idx, cand in enumerate(candidate_rows):
-            if idx in used_indices:
-                continue
+        for c_idx, cand in enumerate(candidate_rows):
             sim = similarity(member_ign, cand["ign"])
             for part in cand["ign"].split():
                 if len(part) >= 2:
                     sim = max(sim, similarity(member_ign, part))
-            if sim > best_sim:
-                best_sim = sim
-                best_idx = idx
+            if sim >= 0.42:
+                scored_pairs.append((sim, r_idx, c_idx))
 
-        if best_idx >= 0 and best_sim >= 0.42:
-            used_indices.add(best_idx)
-            matched = candidate_rows[best_idx]
+    scored_pairs.sort(key=lambda item: item[0], reverse=True)
+    matched_roster_map: Dict[int, Tuple[int, float]] = {}
+    used_indices = set()
+
+    for sim, r_idx, c_idx in scored_pairs:
+        if r_idx in matched_roster_map or c_idx in used_indices:
+            continue
+        matched_roster_map[r_idx] = (c_idx, sim)
+        used_indices.add(c_idx)
+
+    player_stats: List[Dict[str, Any]] = []
+    for r_idx, member in enumerate(roster):
+        member_ign = str(member.get("ign") or "")
+        if r_idx in matched_roster_map:
+            c_idx, sim = matched_roster_map[r_idx]
+            matched = candidate_rows[c_idx]
             player_stats.append(
                 {
                     "playerId": member.get("id") or member.get("_id") or None,
@@ -600,7 +623,8 @@ def extract_scoreboard(
                     "role": member.get("role") or "Flex",
                     "kills": matched["kills"],
                     "damage": matched["damage"],
-                    "matchedConfidence": round(best_sim, 2),
+                    "matchedConfidence": round(sim, 2),
+                    "matchedSource": "name",
                 }
             )
         else:
@@ -614,18 +638,40 @@ def extract_scoreboard(
                     "kills": 0,
                     "damage": 0,
                     "matchedConfidence": 0.0,
+                    "matchedSource": "unmatched",
                 }
             )
 
-    # Positional fallback for stylized Unicode IGNs that OCR read differently from registered IGN
-    unmatched_cands = [cand for idx, cand in enumerate(candidate_rows) if idx not in used_indices]
-    if roster and unmatched_cands:
+    # Positional fallback for remaining saved roster slots when OCR read stylized fonts differently
+    unmatched_cand_indices = [idx for idx in range(len(candidate_rows)) if idx not in used_indices]
+    if roster and unmatched_cand_indices:
         unfilled_indices = [i for i, ps in enumerate(player_stats) if ps["matchedConfidence"] == 0.0]
-        for slot_i, cand in zip(unfilled_indices, unmatched_cands):
+        for slot_i, c_idx in zip(unfilled_indices, unmatched_cand_indices):
+            cand = candidate_rows[c_idx]
+            used_indices.add(c_idx)
             player_stats[slot_i]["kills"] = cand["kills"]
             player_stats[slot_i]["damage"] = cand["damage"]
             player_stats[slot_i]["detectedIgn"] = cand["ign"]
             player_stats[slot_i]["matchedConfidence"] = 0.35
+            player_stats[slot_i]["matchedSource"] = "position"
+
+    # Keep any extra detected scoreboard rows if DB roster had fewer players than played in match
+    extra_cands = [candidate_rows[idx] for idx in range(len(candidate_rows)) if idx not in used_indices]
+    if roster and extra_cands:
+        for cand in extra_cands:
+            player_stats.append(
+                {
+                    "playerId": None,
+                    "ign": cand["ign"] or f"Player {len(player_stats) + 1}",
+                    "detectedIgn": cand["ign"],
+                    "ffUid": "",
+                    "role": "Flex",
+                    "kills": cand["kills"],
+                    "damage": cand["damage"],
+                    "matchedConfidence": cand["confidence"],
+                    "matchedSource": "detected",
+                }
+            )
 
     if not roster:
         player_stats = [
@@ -638,6 +684,7 @@ def extract_scoreboard(
                 "kills": cand["kills"],
                 "damage": cand["damage"],
                 "matchedConfidence": cand["confidence"],
+                "matchedSource": "detected",
             }
             for i, cand in enumerate(candidate_rows[:6])
         ]
@@ -678,6 +725,16 @@ def run_worker_loop(lang: str = "en") -> None:
         try:
             payload = json.loads(line)
             req_id = payload.get("id")
+            if payload.get("warmup"):
+                with contextlib.redirect_stdout(sys.stderr):
+                    dummy = np.zeros((96, 320, 3), dtype=np.uint8)
+                    if hasattr(ocr, "predict"):
+                        list(ocr.predict(dummy))
+                    else:
+                        ocr.ocr(dummy, cls=False)
+                sys.stdout.write(json.dumps({"id": req_id, "ok": True, "data": {"warmed": True}}) + "\n")
+                sys.stdout.flush()
+                continue
             image_path = payload["imagePath"]
             roster = payload.get("roster") or []
             result = extract_scoreboard(ocr, image_path, roster=roster)

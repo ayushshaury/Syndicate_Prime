@@ -108,7 +108,7 @@ class PaddleOcrWorkerPool {
             )
           );
         }
-      }, 120000);
+      }, 180000);
 
       rl.on('line', (line) => {
         const trimmed = line.trim();
@@ -183,6 +183,21 @@ class PaddleOcrWorkerPool {
     this.pending.clear();
   }
 
+  async warmup() {
+    await this.ensureStarted();
+    if (!this.proc || !this.proc.stdin.writable) return;
+    const id = randomUUID();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error('PaddleOCR warmup timed out'));
+      }, 240000);
+
+      this.pending.set(id, { resolve, reject, timer });
+      this.proc.stdin.write(`${JSON.stringify({ id, warmup: true })}\n`);
+    });
+  }
+
   async recognize(imagePath, roster = []) {
     await this.ensureStarted();
     if (!this.proc || !this.proc.stdin.writable) {
@@ -193,10 +208,10 @@ class PaddleOcrWorkerPool {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        const err = new Error('PaddleOCR analysis timed out after 90s');
+        const err = new Error('PaddleOCR analysis timed out after 240s');
         err.status = 504;
         reject(err);
-      }, 90000);
+      }, 240000);
 
       this.pending.set(id, { resolve, reject, timer });
       this.proc.stdin.write(`${JSON.stringify({ id, imagePath, roster })}\n`);
@@ -205,6 +220,14 @@ class PaddleOcrWorkerPool {
 }
 
 const workerPool = new PaddleOcrWorkerPool();
+
+/**
+ * Starts and warms the persistent Python PaddleOCR worker in the background.
+ */
+export async function warmupOcrWorker() {
+  if (!getOcrStatus().configured) return;
+  await workerPool.warmup();
+}
 
 /**
  * Analyzes a Free Fire post-match screenshot strictly using PaddleOCR (Python).
@@ -224,6 +247,6 @@ export async function analyzeMatchScreenshot({
     await fsp.writeFile(tempFile, buffer);
     return await workerPool.recognize(tempFile, roster);
   } finally {
-    await fsp.unlink(tempFile).catch(() => {});
+    await fsp.unlink(tempFile).catch(() => { });
   }
 }

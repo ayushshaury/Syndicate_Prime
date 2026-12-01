@@ -8,18 +8,26 @@ function normalizeOrigin(value) {
     .replace(/\/+$/, '');
 }
 
+const DEFAULT_CORS_ORIGINS = [
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'https://syndicate-prime.vercel.app',
+  'https://syndicate-prime-*.vercel.app',
+];
+
 function parseCorsOrigins() {
-  const raw = [
-    process.env.CORS_ORIGINS || 'http://localhost:3000',
+  const configured = [
+    process.env.CORS_ORIGINS || '',
     process.env.FRONTEND_URL || '',
     process.env.SITE_URL || '',
+    process.env.RENDER_EXTERNAL_URL || '',
   ]
     .join(',')
     .split(',')
     .map(normalizeOrigin)
     .filter(Boolean);
 
-  return [...new Set(raw)];
+  return [...new Set([...DEFAULT_CORS_ORIGINS, ...configured])];
 }
 
 function parseAdminAccounts() {
@@ -123,4 +131,5 @@ export const env = {
   adminAccounts,
   pythonBin: process.env.PYTHON_BIN || '',
   paddleOcrLang: process.env.PADDLE_OCR_LANG || 'en',
+  ocrWarmup: process.env.OCR_WARMUP || '',
 };

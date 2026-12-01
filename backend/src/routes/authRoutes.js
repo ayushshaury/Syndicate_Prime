@@ -6,12 +6,23 @@ import { validateBody } from '../middleware/validate.js';
 import { signupSchema, loginSchema } from '../validators/schemas.js';
 import { setAuthCookies, clearAuthCookies, requireAuth } from '../middleware/auth.js';
 import { authenticateEnvAdmin } from '../services/adminAuthService.js';
+import { connectDatabase, isDatabaseConnected } from '../config/db.js';
 
 const router = Router();
 
+async function ensureDbReady(res) {
+  if (isDatabaseConnected()) return true;
+  const connected = await connectDatabase();
+  if (!connected) {
+    res.status(503).json({ error: 'Database connection unavailable. Please retry in a moment.' });
+    return false;
+  }
+  return true;
+}
+
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 25,
+  max: 40,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many authentication attempts. Please try again later.' },
@@ -19,6 +30,7 @@ const authLimiter = rateLimit({
 
 router.post('/auth/signup', authLimiter, validateBody(signupSchema), async (req, res, next) => {
   try {
+    if (!(await ensureDbReady(res))) return;
     const { email, password, displayName } = req.validatedBody;
     const existing = await User.findOne({ email: email.toLowerCase() });
     if (existing) {
@@ -33,8 +45,8 @@ router.post('/auth/signup', authLimiter, validateBody(signupSchema), async (req,
       role: 'public',
     });
 
-    setAuthCookies(res, user);
-    return res.status(201).json({ user: user.toSafeJSON() });
+    const token = setAuthCookies(res, user);
+    return res.status(201).json({ user: user.toSafeJSON(), token });
   } catch (error) {
     next(error);
   }
@@ -42,6 +54,7 @@ router.post('/auth/signup', authLimiter, validateBody(signupSchema), async (req,
 
 router.post('/auth/login', authLimiter, validateBody(loginSchema), async (req, res, next) => {
   try {
+    if (!(await ensureDbReady(res))) return;
     const { email, password } = req.validatedBody;
     const user = await User.findOne({ email: email.toLowerCase() });
     if (!user) {
@@ -56,8 +69,8 @@ router.post('/auth/login', authLimiter, validateBody(loginSchema), async (req, r
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    setAuthCookies(res, user);
-    return res.json({ user: user.toSafeJSON() });
+    const token = setAuthCookies(res, user);
+    return res.json({ user: user.toSafeJSON(), token });
   } catch (error) {
     next(error);
   }
@@ -65,11 +78,12 @@ router.post('/auth/login', authLimiter, validateBody(loginSchema), async (req, r
 
 router.post('/admin/auth/login', authLimiter, validateBody(loginSchema), async (req, res, next) => {
   try {
+    if (!(await ensureDbReady(res))) return;
     const { email, password } = req.validatedBody;
     const envAdmin = await authenticateEnvAdmin(email, password);
     if (envAdmin) {
-      setAuthCookies(res, envAdmin);
-      return res.json({ user: envAdmin.toSafeJSON() });
+      const token = setAuthCookies(res, envAdmin);
+      return res.json({ user: envAdmin.toSafeJSON(), token });
     }
 
     const user = await User.findOne({ email: email.toLowerCase() });
@@ -82,8 +96,8 @@ router.post('/admin/auth/login', authLimiter, validateBody(loginSchema), async (
       return res.status(401).json({ error: 'Invalid admin credentials.' });
     }
 
-    setAuthCookies(res, user);
-    return res.json({ user: user.toSafeJSON() });
+    const token = setAuthCookies(res, user);
+    return res.json({ user: user.toSafeJSON(), token });
   } catch (error) {
     next(error);
   }

@@ -21,26 +21,52 @@ interface TopPlayer {
   matchesPlayed: number;
 }
 
+interface LeaderboardEventOption {
+  id: string;
+  title: string;
+  slug: string;
+  status: string;
+}
+
 export default function LeaderboardPage() {
   const [rows, setRows] = useState<LeaderboardRow[]>(SAMPLE_LEADERBOARD);
   const [topPlayers, setTopPlayers] = useState<TopPlayer[]>([]);
+  const [eventsList, setEventsList] = useState<LeaderboardEventOption[]>([]);
+  const [eventSlug, setEventSlug] = useState('');
   const [eventTitle, setEventTitle] = useState('Crimson Clash Invitational');
   const [scope, setScope] = useState('overall');
   const [refreshing, setRefreshing] = useState(false);
 
-  const loadLeaderboard = async (selectedScope = scope) => {
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const evParam = params.get('event') || params.get('eventSlug') || '';
+    if (evParam) setEventSlug(evParam);
+  }, []);
+
+  const loadLeaderboard = async (selectedScope = scope, selectedEvent = eventSlug) => {
     setRefreshing(true);
     try {
+      const qs = new URLSearchParams({ scope: selectedScope });
+      if (selectedEvent) qs.set('eventSlug', selectedEvent);
+
       const res = await apiFetch<{
-        event: { title: string } | null;
+        event: { title: string; slug: string } | null;
+        events?: LeaderboardEventOption[];
         rows: LeaderboardRow[];
         topPlayers?: TopPlayer[];
         dbConnected: boolean;
-      }>(`/leaderboard?scope=${selectedScope}`);
-      if (res.dbConnected && res.event) {
-        setEventTitle(res.event.title);
-        setRows(res.rows);
-        setTopPlayers(res.topPlayers || []);
+      }>(`/leaderboard?${qs.toString()}`);
+      if (res.dbConnected) {
+        if (res.events) setEventsList(res.events);
+        if (res.event) {
+          setEventTitle(res.event.title);
+          if (!selectedEvent && res.event.slug) {
+            setEventSlug(res.event.slug);
+          }
+          setRows(res.rows);
+          setTopPlayers(res.topPlayers || []);
+        }
       }
     } catch {
       // keep sample preview
@@ -50,11 +76,11 @@ export default function LeaderboardPage() {
   };
 
   useEffect(() => {
-    loadLeaderboard(scope);
-    const interval = setInterval(() => loadLeaderboard(scope), 15000);
+    loadLeaderboard(scope, eventSlug);
+    const interval = setInterval(() => loadLeaderboard(scope, eventSlug), 15000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scope]);
+  }, [scope, eventSlug]);
 
   return (
     <PageShell>
@@ -72,7 +98,21 @@ export default function LeaderboardPage() {
               <p className="mt-2 text-sm text-[var(--sp-muted)]">{eventTitle}</p>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              {eventsList.length > 1 && (
+                <select
+                  value={eventSlug}
+                  onChange={(e) => setEventSlug(e.target.value)}
+                  className="rounded-full border border-white/15 bg-[#080607]/85 px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] text-white focus:border-[var(--sp-red)]"
+                >
+                  {eventsList.map((ev) => (
+                    <option key={ev.id} value={ev.slug}>
+                      {ev.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+
               <select
                 value={scope}
                 onChange={(e) => setScope(e.target.value)}
@@ -85,7 +125,7 @@ export default function LeaderboardPage() {
 
               <button
                 type="button"
-                onClick={() => loadLeaderboard(scope)}
+                onClick={() => loadLeaderboard(scope, eventSlug)}
                 className="sp-btn-secondary !rounded-full !py-2 !px-4 !text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />

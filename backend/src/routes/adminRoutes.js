@@ -729,6 +729,7 @@ router.post('/matches/:id/team-result', async (req, res, next) => {
 
     const rows = await recomputeEventLeaderboard(match.eventId, 'overall');
     await recomputeEventLeaderboard(match.eventId, `day-${match.day}`);
+    const teamStanding = rows.find((r) => r.teamId === teamId.toString()) || null;
 
     await recordAudit({
       actorId: req.user._id,
@@ -749,6 +750,7 @@ router.post('/matches/:id/team-result', async (req, res, next) => {
       result,
       match,
       leaderboardRows: rows.length,
+      teamStanding,
     });
   } catch (error) {
     next(error);
@@ -814,6 +816,11 @@ router.put('/matches/:id/results', async (req, res, next) => {
     }
 
     await recomputePlayerCareerStats(affectedPlayerIds);
+
+    if (match.status === 'published') {
+      await recomputeEventLeaderboard(match.eventId, 'overall');
+      await recomputeEventLeaderboard(match.eventId, `day-${match.day}`);
+    }
 
     await recordAudit({
       actorId: req.user._id,

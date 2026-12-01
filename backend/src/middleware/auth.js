@@ -7,7 +7,7 @@ const REFRESH_COOKIE = 'sp_refresh';
 
 export function signTokens(user) {
   const payload = { sub: user._id.toString(), role: user.role };
-  const accessToken = jwt.sign(payload, env.jwtAccessSecret, { expiresIn: '30m' });
+  const accessToken = jwt.sign(payload, env.jwtAccessSecret, { expiresIn: '12h' });
   const refreshToken = jwt.sign(payload, env.jwtRefreshSecret, { expiresIn: '7d' });
   return { accessToken, refreshToken };
 }
@@ -24,12 +24,14 @@ export function setAuthCookies(res, user) {
 
   res.cookie(ACCESS_COOKIE, accessToken, {
     ...baseOptions,
-    maxAge: 30 * 60 * 1000,
+    maxAge: 12 * 60 * 60 * 1000,
   });
   res.cookie(REFRESH_COOKIE, refreshToken, {
     ...baseOptions,
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
+
+  return accessToken;
 }
 
 export function clearAuthCookies(res) {
@@ -44,8 +46,16 @@ export function clearAuthCookies(res) {
   res.clearCookie(REFRESH_COOKIE, baseOptions);
 }
 
+function extractBearerToken(req) {
+  const authHeader = String(req.headers?.authorization || '');
+  if (authHeader.startsWith('Bearer ')) {
+    return authHeader.slice(7).trim();
+  }
+  return '';
+}
+
 async function resolveUserFromRequest(req) {
-  const accessToken = req.cookies?.[ACCESS_COOKIE];
+  const accessToken = req.cookies?.[ACCESS_COOKIE] || extractBearerToken(req);
   if (accessToken) {
     try {
       const decoded = jwt.verify(accessToken, env.jwtAccessSecret);

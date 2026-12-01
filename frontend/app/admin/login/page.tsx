@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Shield } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, wakeBackend } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
 import { PageShell } from '@/components/PageShell';
 
@@ -14,6 +14,10 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    wakeBackend();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

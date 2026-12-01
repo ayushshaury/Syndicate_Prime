@@ -1,8 +1,14 @@
 import type { NextConfig } from "next";
 
-const backendOrigin = (process.env.BACKEND_API_URL || "")
+const configuredBackend = (process.env.BACKEND_API_URL || "")
   .trim()
   .replace(/\/+$/, "");
+
+const backendOrigin =
+  configuredBackend ||
+  (process.env.NODE_ENV === "production" && !process.env.NEXT_PUBLIC_API_BASE_URL
+    ? "https://syndicate-prime.onrender.com"
+    : "");
 
 const nextConfig: NextConfig = {
   images: {

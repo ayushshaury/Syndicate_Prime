@@ -5,7 +5,11 @@ import { env } from './env.js';
 let isConnected = false;
 
 export async function connectDatabase() {
-  if (isConnected) return true;
+  if (mongoose.connection.readyState === 1) return true;
+  if (isConnected && mongoose.connection.readyState === 2) {
+    await mongoose.connection.asPromise();
+    return mongoose.connection.readyState === 1;
+  }
 
   if (!env.mongodbUri) {
     console.warn('[db] MONGODB_URI is not set. Running without a live MongoDB connection.');
@@ -25,6 +29,7 @@ export async function connectDatabase() {
     console.log('[db] Connected to MongoDB Atlas');
     return true;
   } catch (error) {
+    isConnected = false;
     console.error('[db] MongoDB connection failed:', error.message);
     return false;
   }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   CheckCircle2,
@@ -38,11 +38,13 @@ interface AdminTeam {
 interface PlayerMatchStat {
   playerId: string | null;
   ign: string;
+  detectedIgn?: string;
   ffUid: string;
   role?: string;
   kills: number;
   damage: number;
   matchedConfidence?: number;
+  matchedSource?: 'name' | 'position' | 'detected' | 'unmatched';
 }
 
 interface MatchResultRecord {
@@ -135,6 +137,7 @@ export function AdminMatchScanner({
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
+  const preserveFeedbackRef = useRef(false);
 
   useEffect(() => {
     apiFetch<OcrEngineStatus>('/admin/matches/ocr-status')
@@ -159,8 +162,8 @@ export function AdminMatchScanner({
       .catch(() => {});
   }, [fixedEventId]);
 
-  const loadEventMatches = useCallback(async (eventId: string) => {
-    if (!eventId) return;
+  const loadEventMatches = useCallback(async (eventId: string): Promise<EventMatchesResponse | null> => {
+    if (!eventId) return null;
     try {
       const data = await apiFetch<EventMatchesResponse>(`/admin/events/${eventId}/matches`);
       setEventData(data);
@@ -180,8 +183,10 @@ export function AdminMatchScanner({
           data.teams.some((t) => t.id === prev) ? prev : data.teams[0].id
         );
       }
+      return data;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load matches');
+      return null;
     }
   }, []);
 
@@ -219,7 +224,11 @@ export function AdminMatchScanner({
     if (!currentTeam) return;
     const existing = currentMatch?.results.find((r) => r.teamId === currentTeam.id);
 
-    setFeedback('');
+    if (preserveFeedbackRef.current) {
+      preserveFeedbackRef.current = false;
+    } else {
+      setFeedback('');
+    }
     setError('');
     setOcrEngine('');
     setOcrConfidence(null);
@@ -309,17 +318,24 @@ export function AdminMatchScanner({
         body: fd,
       });
 
+      const statsList = res.playerStats || [];
+      const sumKills = statsList.reduce((sum, p) => sum + (Number(p.kills) || 0), 0);
+      const sumDamage = statsList.reduce((sum, p) => sum + (Number(p.damage) || 0), 0);
+      const finalKills = statsList.length > 0 ? Math.max(Number(res.kills || 0), sumKills) : Number(res.kills || 0);
+      const finalDamage = statsList.length > 0 ? Math.max(Number(res.damage || 0), sumDamage) : Number(res.damage || 0);
+
       setPlacement(res.placement);
-      setTeamKills(res.kills);
-      setTeamDamage(res.damage);
-      if (res.playerStats && res.playerStats.length > 0) {
-        setPlayerStats(res.playerStats);
+      setTeamKills(finalKills);
+      setTeamDamage(finalDamage);
+      if (statsList.length > 0) {
+        setPlayerStats(statsList);
       }
       setOcrEngine(res.engine);
       setOcrConfidence(res.confidence);
       setRawOcrText(res.rawText || '');
+      const matchedCount = statsList.filter((p) => (p.matchedConfidence || 0) >= 0.35).length;
       setFeedback(
-        `PaddleOCR detected #${res.placement} placement, ${res.kills} kills, and ${res.damage} damage.`
+        `PaddleOCR filled #${res.placement} standing · ${finalKills} team kills · ${finalDamage} team damage (${matchedCount}/${statsList.length} players matched). Review and click Save to update the live leaderboard.`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Screenshot analysis failed');
@@ -328,17 +344,21 @@ export function AdminMatchScanner({
     }
   };
 
-  const updatePlayerStat = (idx: number, field: 'kills' | 'damage', value: number) => {
-    const safeVal = Math.max(0, Number(value) || 0);
-    setPlayerStats((prev) => {
-      const next = prev.map((p, i) => (i === idx ? { ...p, [field]: safeVal } : p));
-      if (field === 'kills') {
-        setTeamKills(next.reduce((sum, p) => sum + p.kills, 0));
-      } else {
-        setTeamDamage(next.reduce((sum, p) => sum + p.damage, 0));
-      }
-      return next;
+  const syncTotalsFromPlayers = (list: PlayerMatchStat[] = playerStats) => {
+    setTeamKills(list.reduce((sum, p) => sum + (Number(p.kills) || 0), 0));
+    setTeamDamage(list.reduce((sum, p) => sum + (Number(p.damage) || 0), 0));
+  };
+
+  const updatePlayerStat = (idx: number, field: 'kills' | 'damage' | 'ign', value: number | string) => {
+    const next = playerStats.map((p, i) => {
+      if (i !== idx) return p;
+      if (field === 'ign') return { ...p, ign: String(value) };
+      return { ...p, [field]: Math.max(0, Number(value) || 0) };
     });
+    setPlayerStats(next);
+    if (field === 'kills' || field === 'damage') {
+      syncTotalsFromPlayers(next);
+    }
   };
 
   const killMultiplier = eventData?.event?.scoringConfig?.killPoints ?? 1;
@@ -354,7 +374,15 @@ export function AdminMatchScanner({
     setFeedback('');
 
     try {
-      await apiFetch(`/admin/matches/${currentMatch.id}/team-result`, {
+      const saveRes = await apiFetch<{
+        leaderboardRows?: number;
+        teamStanding?: {
+          rank: number;
+          totalPoints: number;
+          kills: number;
+          totalDamage: number;
+        } | null;
+      }>(`/admin/matches/${currentMatch.id}/team-result`, {
         method: 'POST',
         body: JSON.stringify({
           teamId: currentTeam.id,
@@ -366,19 +394,28 @@ export function AdminMatchScanner({
         }),
       });
 
-      await loadEventMatches(selectedEventId);
+      const refreshed = await loadEventMatches(selectedEventId);
       onResultSaved?.();
-      setFeedback(
-        `Saved [${currentTeam.tag}] ${currentTeam.name} (#${placement}, ${teamKills} kills, ${previewTotalPts} pts) and updated leaderboard.`
-      );
+
+      const standingNote = saveRes.teamStanding
+        ? ` — Leaderboard updated: Rank #${saveRes.teamStanding.rank} (${saveRes.teamStanding.totalPoints} PTS, ${saveRes.teamStanding.kills} Kills)`
+        : ' — Live leaderboard updated';
+      const savedBanner = `Saved [${currentTeam.tag}] ${currentTeam.name} (#${placement}, ${teamKills} K, ${teamDamage} DMG, ${previewTotalPts} PTS)${standingNote}.`;
+      setFeedback(savedBanner);
 
       if (advanceToNext) {
-        const nextPending = filteredTeams.find(
+        const refreshedMatch =
+          refreshed?.matches.find((m) => m.id === currentMatch.id) || currentMatch;
+        const nextPending = (refreshed?.teams || filteredTeams).find(
           (t) =>
+            (poolFilter === 'all' || String(t.groupNo || 1) === poolFilter) &&
             t.id !== currentTeam.id &&
-            !currentMatch.results.some((r) => r.teamId === t.id)
+            !refreshedMatch.results.some((r) => r.teamId === t.id)
         );
-        if (nextPending) setSelectedTeamId(nextPending.id);
+        if (nextPending) {
+          preserveFeedbackRef.current = true;
+          setSelectedTeamId(nextPending.id);
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save result');
@@ -444,7 +481,11 @@ export function AdminMatchScanner({
               {showNewMatchForm ? 'Close' : 'New Match'}
             </button>
             <Link
-              href="/leaderboard"
+              href={
+                eventData?.event?.slug
+                  ? `/leaderboard?event=${encodeURIComponent(eventData.event.slug)}`
+                  : '/leaderboard'
+              }
               target="_blank"
               className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#080607] px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-white/85 hover:border-[var(--sp-red)]"
             >
@@ -765,22 +806,32 @@ export function AdminMatchScanner({
 
                 {/* Clean Player Stats Table */}
                 <div className="overflow-hidden rounded-lg border border-white/10 bg-[#080607]/65">
-                  <div className="border-b border-white/10 px-4 py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
                     <h3 className="text-[11px] font-bold uppercase tracking-wider text-white">
                       Player Kills &amp; Damage Breakdown
                     </h3>
+                    {playerStats.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => syncTotalsFromPlayers()}
+                        className="cursor-pointer rounded border border-white/15 bg-white/[0.03] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#ffb020] hover:border-[#ffb020]/50"
+                      >
+                        Sync Totals ({playerStats.reduce((s, p) => s + p.kills, 0)} K ·{' '}
+                        {playerStats.reduce((s, p) => s + p.damage, 0)} DMG)
+                      </button>
+                    )}
                   </div>
 
                   {playerStats.length === 0 ? (
                     <p className="p-4 text-xs text-[var(--sp-muted)]">
-                      No roster players linked to this team; team totals above will still update
-                      standings.
+                      No roster players linked to this team; upload a screenshot to auto-detect all
+                      4 players or enter team totals above.
                     </p>
                   ) : (
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-white/10 bg-white/[0.02] text-[10px] uppercase tracking-wider text-[var(--sp-muted)]">
-                          <th className="px-4 py-2">Player</th>
+                          <th className="px-4 py-2">Saved / Detected Player</th>
                           <th className="px-4 py-2">UID</th>
                           <th className="w-24 px-4 py-2">Kills</th>
                           <th className="w-28 px-4 py-2">Damage</th>
@@ -789,9 +840,34 @@ export function AdminMatchScanner({
                       <tbody className="divide-y divide-white/[0.06]">
                         {playerStats.map((ps, idx) => (
                           <tr key={ps.playerId || `${ps.ign}-${idx}`}>
-                            <td className="px-4 py-2 font-semibold text-white">{ps.ign}</td>
+                            <td className="px-4 py-2">
+                              {ps.playerId ? (
+                                <span className="font-semibold text-white">{ps.ign}</span>
+                              ) : (
+                                <input
+                                  value={ps.ign}
+                                  onChange={(e) => updatePlayerStat(idx, 'ign', e.target.value)}
+                                  className="h-7 w-full max-w-[180px] rounded border border-white/15 bg-[#140d0f] px-2 text-xs font-semibold text-white"
+                                />
+                              )}
+                              {ps.detectedIgn && (
+                                <p className="mt-0.5 text-[10px] text-[var(--sp-muted)]">
+                                  {ps.matchedSource === 'name' ? (
+                                    <span className="text-emerald-400">
+                                      OCR matched: {ps.detectedIgn}
+                                    </span>
+                                  ) : ps.matchedSource === 'position' ? (
+                                    <span className="text-[#ffb020]">
+                                      Row mapped: {ps.detectedIgn}
+                                    </span>
+                                  ) : (
+                                    <span>OCR detected</span>
+                                  )}
+                                </p>
+                              )}
+                            </td>
                             <td className="px-4 py-2 font-numeric text-[11px] text-[var(--sp-muted)]">
-                              {ps.ffUid || '—'}
+                              {ps.ffUid || 'Extra row'}
                             </td>
                             <td className="px-4 py-2">
                               <input
@@ -818,6 +894,19 @@ export function AdminMatchScanner({
                           </tr>
                         ))}
                       </tbody>
+                      <tfoot>
+                        <tr className="border-t border-white/15 bg-[#080607] font-numeric text-xs font-bold">
+                          <td colSpan={2} className="px-4 py-2.5 text-[11px] uppercase tracking-wider text-[#ffb020]">
+                            Whole Team Sum ({playerStats.length} players)
+                          </td>
+                          <td className="px-4 py-2.5 text-[var(--sp-red)]">
+                            {playerStats.reduce((s, p) => s + (Number(p.kills) || 0), 0)} K
+                          </td>
+                          <td className="px-4 py-2.5 text-white">
+                            {playerStats.reduce((s, p) => s + (Number(p.damage) || 0), 0)} DMG
+                          </td>
+                        </tr>
+                      </tfoot>
                     </table>
                   )}
                 </div>
