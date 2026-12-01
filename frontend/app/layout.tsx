@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Anton, Orbitron, Rajdhani } from 'next/font/google';
 import '@/styles/theme.css';
+import { Analytics } from '@vercel/analytics/next';
 import { AuthProvider } from '@/components/AuthProvider';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
@@ -45,6 +46,7 @@ export default function RootLayout({
           <main className="flex-1">{children}</main>
           <Footer />
         </AuthProvider>
+        <Analytics />
       </body>
     </html>
   );
