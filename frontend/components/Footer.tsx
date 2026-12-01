@@ -113,10 +113,33 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col gap-3 border-t border-[var(--sp-line)] pt-6 text-xs md:flex-row md:items-center md:justify-between">
-          <p>&copy; {new Date().getFullYear()} Syndicate Prime. All rights reserved.</p>
-          <p className="text-[var(--sp-muted)]">
-            Independent esports organiser. Not affiliated with or endorsed by Garena or Free Fire.
+        <div className="mt-12 flex flex-col items-center border-t border-[var(--sp-line)] pt-8 text-center">
+          <p className="inline-flex flex-wrap items-baseline justify-center gap-2 text-xs text-white sm:text-[13px]">
+            <span
+              className="font-semibold uppercase tracking-[0.2em]"
+              style={{ fontFamily: 'var(--font-body)' }}
+            >
+              Krafted with
+            </span>
+            <span aria-label="love" className="relative top-[2px] text-sm leading-none">
+              💖
+            </span>
+            <span
+              className="font-semibold uppercase tracking-[0.2em]"
+              style={{ fontFamily: 'var(--font-body)' }}
+            >
+              By
+            </span>
+            <span
+              className="pl-0.5 text-lg font-bold italic leading-none tracking-[0.02em] text-white sm:text-[20px]"
+              style={{ fontFamily: 'var(--font-signature)' }}
+            >
+              Shaurya
+            </span>
+          </p>
+
+          <p className="mt-4 text-[11px] uppercase tracking-[0.18em] text-[var(--sp-muted)]/75">
+            &copy; {new Date().getFullYear()} Syndicate Prime. All rights reserved.
           </p>
         </div>
       </div>

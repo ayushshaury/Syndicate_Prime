@@ -139,84 +139,114 @@ export function Hero() {
         });
 
         if (titleWrapRef.current) {
-          gsap.to(titleWrapRef.current, {
-            y: -110,
-            rotationX: 18,
-            scale: 0.94,
-            opacity: 0.25,
-            transformPerspective: 1000,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: heroRef.current,
-              start: 'top top',
-              end: 'bottom top',
-              scrub: true,
-            },
-          });
+          gsap.fromTo(
+            titleWrapRef.current,
+            { y: 0, rotationX: 0, scale: 1, opacity: 1 },
+            {
+              y: -110,
+              rotationX: 18,
+              scale: 0.94,
+              opacity: 0.25,
+              transformPerspective: 1000,
+              ease: 'none',
+              immediateRender: false,
+              overwrite: 'auto',
+              scrollTrigger: {
+                trigger: heroRef.current,
+                start: 'top top',
+                end: 'bottom top',
+                scrub: true,
+              },
+            }
+          );
         }
 
         if (leftColRef.current) {
-          gsap.to(leftColRef.current, {
-            x: -44,
-            y: -24,
-            rotationY: 12,
-            opacity: 0,
-            transformPerspective: 900,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: heroRef.current,
-              start: 'top top',
-              end: '65% top',
-              scrub: true,
-            },
-          });
+          gsap.fromTo(
+            leftColRef.current,
+            { x: 0, y: 0, rotationY: 0, opacity: 1 },
+            {
+              x: -44,
+              y: -24,
+              rotationY: 12,
+              opacity: 0,
+              transformPerspective: 900,
+              ease: 'none',
+              immediateRender: false,
+              overwrite: 'auto',
+              scrollTrigger: {
+                trigger: heroRef.current,
+                start: 'top top',
+                end: '65% top',
+                scrub: true,
+              },
+            }
+          );
         }
 
         if (rightColRef.current) {
-          gsap.to(rightColRef.current, {
-            x: 44,
-            y: -24,
-            rotationY: -12,
-            opacity: 0,
-            transformPerspective: 900,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: heroRef.current,
-              start: 'top top',
-              end: '65% top',
-              scrub: true,
-            },
-          });
+          gsap.fromTo(
+            rightColRef.current,
+            { x: 0, y: 0, rotationY: 0, opacity: 1 },
+            {
+              x: 44,
+              y: -24,
+              rotationY: -12,
+              opacity: 0,
+              transformPerspective: 900,
+              ease: 'none',
+              immediateRender: false,
+              overwrite: 'auto',
+              scrollTrigger: {
+                trigger: heroRef.current,
+                start: 'top top',
+                end: '65% top',
+                scrub: true,
+              },
+            }
+          );
         }
 
         if (topMetaRef.current) {
-          gsap.to(topMetaRef.current, {
-            y: -28,
-            opacity: 0,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: heroRef.current,
-              start: 'top top',
-              end: '50% top',
-              scrub: true,
-            },
-          });
+          gsap.fromTo(
+            topMetaRef.current,
+            { y: 0, opacity: 1 },
+            {
+              y: -28,
+              opacity: 0,
+              ease: 'none',
+              immediateRender: false,
+              overwrite: 'auto',
+              scrollTrigger: {
+                trigger: heroRef.current,
+                start: 'top top',
+                end: '50% top',
+                scrub: true,
+              },
+            }
+          );
         }
 
         if (hudRef.current) {
-          gsap.to(hudRef.current, {
-            y: 110,
-            rotationX: -14,
-            opacity: 0,
-            transformPerspective: 1000,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: heroRef.current,
-              start: 'top top',
-              end: '70% top',
-              scrub: true,
-            },
-          });
+          gsap.fromTo(
+            hudRef.current,
+            { y: 0, rotationX: 0, opacity: 1 },
+            {
+              y: 110,
+              rotationX: -14,
+              opacity: 0,
+              transformPerspective: 1000,
+              ease: 'none',
+              immediateRender: false,
+              overwrite: 'auto',
+              scrollTrigger: {
+                trigger: heroRef.current,
+                start: 'top top',
+                end: '70% top',
+                scrub: true,
+              },
+            }
+          );
         }
       }
     }, heroRef);
