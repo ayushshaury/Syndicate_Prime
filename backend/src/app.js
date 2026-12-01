@@ -11,20 +11,41 @@ import leaderboardRoutes from './routes/leaderboardRoutes.js';
 import pollRoutes from './routes/pollRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 
+function isCorsOriginAllowed(origin) {
+  if (!origin) return true;
+  const cleanOrigin = origin.trim().replace(/\/+$/, '');
+
+  return env.corsOrigins.some((allowed) => {
+    if (allowed === '*') return true;
+    if (allowed === cleanOrigin) return true;
+    if (allowed.includes('*')) {
+      const escaped = allowed
+        .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/\*/g, '[^/]+');
+      return new RegExp(`^${escaped}$`, 'i').test(cleanOrigin);
+    }
+    return false;
+  });
+}
+
 export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
 
-  app.use(helmet());
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || env.corsOrigins.includes(origin)) {
+        if (isCorsOriginAllowed(origin)) {
           return callback(null, true);
         }
-        return callback(new Error('Origin not allowed by CORS'));
+        const err = new Error(`Origin not allowed by CORS: ${origin}`);
+        err.status = 403;
+        return callback(err);
       },
       credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
     })
   );
   app.use(express.json({ limit: '1mb' }));
@@ -35,6 +56,7 @@ export function createApp() {
       ok: true,
       service: 'syndicate-prime-api',
       dbConnected: isDatabaseConnected(),
+      adminAccountsConfigured: env.adminAccounts.length,
       timestamp: new Date().toISOString(),
     });
   });

@@ -13,7 +13,7 @@ export async function connectDatabase() {
   }
 
   // Bypass local DNS servers on Windows that refuse SRV queries for mongodb+srv://
-  if (env.mongodbUri.startsWith('mongodb+srv://')) {
+  if (process.platform === 'win32' && env.mongodbUri.startsWith('mongodb+srv://')) {
     dns.setServers(['8.8.8.8', '1.1.1.1']);
   }
 

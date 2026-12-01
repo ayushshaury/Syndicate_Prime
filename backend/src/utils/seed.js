@@ -1,7 +1,5 @@
-import bcrypt from 'bcryptjs';
 import { connectDatabase } from '../config/db.js';
-import { env } from '../config/env.js';
-import { User } from '../models/User.js';
+import { syncEnvAdmins } from '../services/adminAuthService.js';
 import { Event } from '../models/Event.js';
 import { Team, Player, TeamMember } from '../models/Team.js';
 import { Registration } from '../models/Registration.js';
@@ -16,19 +14,11 @@ async function seed() {
     process.exit(1);
   }
 
-  // 1. Seed Admin User
-  const adminEmail = env.adminSeedEmail.toLowerCase();
-  let admin = await User.findOne({ email: adminEmail });
+  // 1. Sync Admin Users from .env
+  const { primaryAdmin: admin } = await syncEnvAdmins();
   if (!admin) {
-    const passwordHash = await bcrypt.hash(env.adminSeedPassword, 12);
-    admin = await User.create({
-      email: adminEmail,
-      passwordHash,
-      role: 'admin',
-      displayName: 'Syndicate Admin',
-      verifiedAt: new Date(),
-    });
-    console.log(`[seed] Created admin user: ${adminEmail}`);
+    console.error('[seed] No admin accounts configured in backend/.env.');
+    process.exit(1);
   }
 
   // 2. Seed Events

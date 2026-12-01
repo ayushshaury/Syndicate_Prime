@@ -5,6 +5,7 @@ import { User } from '../models/User.js';
 import { validateBody } from '../middleware/validate.js';
 import { signupSchema, loginSchema } from '../validators/schemas.js';
 import { setAuthCookies, clearAuthCookies, requireAuth } from '../middleware/auth.js';
+import { authenticateEnvAdmin } from '../services/adminAuthService.js';
 
 const router = Router();
 
@@ -65,8 +66,14 @@ router.post('/auth/login', authLimiter, validateBody(loginSchema), async (req, r
 router.post('/admin/auth/login', authLimiter, validateBody(loginSchema), async (req, res, next) => {
   try {
     const { email, password } = req.validatedBody;
+    const envAdmin = await authenticateEnvAdmin(email, password);
+    if (envAdmin) {
+      setAuthCookies(res, envAdmin);
+      return res.json({ user: envAdmin.toSafeJSON() });
+    }
+
     const user = await User.findOne({ email: email.toLowerCase() });
-    if (!user || user.role !== 'admin') {
+    if (!user || user.role !== 'admin' || user.isBanned) {
       return res.status(401).json({ error: 'Invalid admin credentials.' });
     }
 

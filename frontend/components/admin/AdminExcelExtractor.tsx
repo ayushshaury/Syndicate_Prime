@@ -46,9 +46,6 @@ interface AdminEventOption {
   title: string;
 }
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000/api';
-
 interface AdminExcelExtractorProps {
   fixedEventId?: string;
   fixedEventTitle?: string;
@@ -100,14 +97,14 @@ export function AdminExcelExtractor({
       formData.append('file', file);
       formData.append('teamsPerPool', String(teamsPerPool));
 
-      const res = await fetch(`${API_BASE}/admin/forms/import`, {
+      const data = await apiFetch<{
+        teams?: ParsedTeam[];
+        warnings?: string[];
+        mapping?: DetectedMapping | null;
+      }>('/admin/forms/import', {
         method: 'POST',
-        credentials: 'include',
         body: formData,
       });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to parse Excel sheet');
 
       setTeams(data.teams || []);
       setWarnings(data.warnings || []);
