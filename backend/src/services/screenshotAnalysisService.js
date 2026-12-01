@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -12,6 +12,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const BACKEND_ROOT = path.resolve(__dirname, '../..');
 const WORKER_SCRIPT = path.resolve(BACKEND_ROOT, 'python/paddle_ocr_worker.py');
+const PYDEPS_DIR = path.resolve(BACKEND_ROOT, '.pydeps');
 
 function resolvePythonBin() {
   if (env.pythonBin) return env.pythonBin;
@@ -25,6 +26,43 @@ function resolvePythonBin() {
   return process.platform === 'win32' ? 'python' : 'python3';
 }
 
+function buildWorkerEnv() {
+  const pyPathParts = [];
+  if (fs.existsSync(PYDEPS_DIR)) pyPathParts.push(PYDEPS_DIR);
+  if (process.env.PYTHONPATH) pyPathParts.push(process.env.PYTHONPATH);
+
+  return {
+    ...process.env,
+    ...(pyPathParts.length > 0 ? { PYTHONPATH: pyPathParts.join(path.delimiter) } : {}),
+    PADDLE_PDX_CACHE_HOME: path.resolve(BACKEND_ROOT, '.paddlex'),
+    DISABLE_MODEL_SOURCE_CHECK: 'True',
+    PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: 'True',
+  };
+}
+
+let cachedProbeResult = null;
+let cachedProbeAt = 0;
+
+function probePythonOcr(pythonBin) {
+  const now = Date.now();
+  if (cachedProbeResult && now - cachedProbeAt < 60_000) {
+    return cachedProbeResult;
+  }
+
+  const probe = spawnSync(pythonBin, ['-c', 'import PIL, numpy, cv2, paddleocr'], {
+    cwd: BACKEND_ROOT,
+    env: buildWorkerEnv(),
+    encoding: 'utf8',
+    timeout: 15000,
+  });
+
+  const ok = probe.status === 0;
+  const errDetail = (probe.stderr || probe.error?.message || '').trim().split('\n').slice(-1)[0] || '';
+  cachedProbeResult = { ok, errDetail };
+  cachedProbeAt = now;
+  return cachedProbeResult;
+}
+
 function extFromMime(mimeType = '') {
   if (mimeType.includes('jpeg') || mimeType.includes('jpg')) return '.jpg';
   if (mimeType.includes('webp')) return '.webp';
@@ -34,21 +72,18 @@ function extFromMime(mimeType = '') {
 export function getOcrStatus() {
   const pythonBin = resolvePythonBin();
   const scriptPresent = fs.existsSync(WORKER_SCRIPT);
-  const venvReady =
-    fs.existsSync(path.resolve(BACKEND_ROOT, '.venv/Scripts/python.exe')) ||
-    fs.existsSync(path.resolve(BACKEND_ROOT, '.venv/bin/python')) ||
-    Boolean(env.pythonBin);
+  const probe = scriptPresent ? probePythonOcr(pythonBin) : { ok: false, errDetail: 'Worker script missing' };
+  const configured = scriptPresent && probe.ok;
 
   return {
-    configured: scriptPresent && venvReady,
+    configured,
     engine: 'PaddleOCR',
     lang: env.paddleOcrLang || 'en',
     pythonBin,
     scriptPresent,
-    message:
-      scriptPresent && venvReady
-        ? 'Python PaddleOCR worker configured.'
-        : 'Install PaddleOCR in backend/.venv (pip install -r backend/requirements.txt).',
+    message: configured
+      ? 'Python PaddleOCR worker configured.'
+      : `PaddleOCR Python dependencies missing (${probe.errDetail || 'PIL/paddleocr not installed'}). Run "npm --prefix backend run setup:ocr -- --force" or deploy backend/Dockerfile.`,
   };
 }
 
@@ -57,9 +92,27 @@ class PaddleOcrWorkerPool {
     this.proc = null;
     this.readyPromise = null;
     this.pending = new Map();
+    this.idleTimer = null;
+  }
+
+  scheduleIdleShutdown() {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    if (this.pending.size > 0 || !this.proc) return;
+    const ttlMs = os.totalmem() < 2 * 1024 ** 3 ? 45_000 : 300_000;
+    this.idleTimer = setTimeout(() => {
+      if (this.pending.size === 0 && this.proc) {
+        this.reset(new Error('PaddleOCR idle worker recycled'));
+      }
+    }, ttlMs);
+    if (typeof this.idleTimer.unref === 'function') this.idleTimer.unref();
   }
 
   ensureStarted() {
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+
     if (this.proc && !this.proc.killed && this.readyPromise) {
       return this.readyPromise;
     }
@@ -77,12 +130,7 @@ class PaddleOcrWorkerPool {
       let settled = false;
       const proc = spawn(pythonBin, ['-u', WORKER_SCRIPT, '--worker', '--lang', lang], {
         cwd: BACKEND_ROOT,
-        env: {
-          ...process.env,
-          PADDLE_PDX_CACHE_HOME: path.resolve(BACKEND_ROOT, '.paddlex'),
-          DISABLE_MODEL_SOURCE_CHECK: 'True',
-          PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: 'True',
-        },
+        env: buildWorkerEnv(),
         stdio: ['pipe', 'pipe', 'pipe'],
         windowsHide: true,
       });
@@ -138,6 +186,7 @@ class PaddleOcrWorkerPool {
             err.status = 500;
             entry.reject(err);
           }
+          this.scheduleIdleShutdown();
         }
       });
 
@@ -150,10 +199,24 @@ class PaddleOcrWorkerPool {
         this.reset(err);
       });
 
-      proc.on('exit', (code) => {
-        const exitErr = new Error(
-          `PaddleOCR Python worker exited (code ${code}): ${stderrTail.slice(-4).join(' | ')}`
-        );
+      proc.on('exit', (code, signal) => {
+        const tail = stderrTail.slice(-4).join(' | ');
+        let exitErr;
+        if (code === 137 || signal === 'SIGKILL') {
+          exitErr = new Error(
+            'PaddleOCR worker stopped (out of memory / SIGKILL on server). Increase backend container RAM or deploy with backend/Dockerfile.'
+          );
+          exitErr.status = 503;
+        } else if (/ModuleNotFoundError/i.test(tail)) {
+          exitErr = new Error(
+            `PaddleOCR Python dependencies are not installed on the server (${tail}). Redeploy using build command "npm install && npm run setup:ocr -- --force" or backend/Dockerfile.`
+          );
+          exitErr.status = 503;
+        } else {
+          exitErr = new Error(`PaddleOCR Python worker exited (code ${code}): ${tail}`);
+          exitErr.status = 500;
+        }
+
         if (!settled) {
           settled = true;
           clearTimeout(startupTimer);
@@ -167,6 +230,10 @@ class PaddleOcrWorkerPool {
   }
 
   reset(reasonErr) {
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
     if (this.proc && !this.proc.killed) {
       try {
         this.proc.kill();

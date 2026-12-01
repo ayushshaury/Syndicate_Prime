@@ -2,6 +2,7 @@
 node_modules/
 .venv/
 backend/.venv/
+backend/.pydeps/
 backend/.paddlex/
 __pycache__/
 *.pyc

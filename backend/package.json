@@ -8,7 +8,9 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "seed": "node src/utils/seed.js",
-    "sync-admins": "node src/utils/syncAdmins.js"
+    "sync-admins": "node src/utils/syncAdmins.js",
+    "setup:ocr": "node scripts/setup-python-ocr.mjs",
+    "postinstall": "node scripts/setup-python-ocr.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

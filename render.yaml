@@ -3,7 +3,7 @@ services:
     name: syndicate-prime-backend
     runtime: node
     rootDir: backend
-    buildCommand: npm install
+    buildCommand: npm install && npm run setup:ocr -- --force
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:

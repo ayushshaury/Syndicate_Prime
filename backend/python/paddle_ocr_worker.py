@@ -8,6 +8,9 @@ import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
 _BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+_PYDEPS_DIR = os.path.join(_BACKEND_DIR, ".pydeps")
+if os.path.isdir(_PYDEPS_DIR) and _PYDEPS_DIR not in sys.path:
+    sys.path.insert(0, _PYDEPS_DIR)
 os.environ.setdefault("PADDLE_PDX_CACHE_HOME", os.path.join(_BACKEND_DIR, ".paddlex"))
 
 # Keep PaddleOCR / PaddleX startup logs quiet and out of stdout JSON
