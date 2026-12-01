@@ -874,6 +874,7 @@ export function AdminMatchScanner({
                                 type="number"
                                 min={0}
                                 value={ps.kills}
+                                onFocus={(e) => e.target.select()}
                                 onChange={(e) =>
                                   updatePlayerStat(idx, 'kills', Number(e.target.value))
                                 }
@@ -885,6 +886,7 @@ export function AdminMatchScanner({
                                 type="number"
                                 min={0}
                                 value={ps.damage}
+                                onFocus={(e) => e.target.select()}
                                 onChange={(e) =>
                                   updatePlayerStat(idx, 'damage', Number(e.target.value))
                                 }
