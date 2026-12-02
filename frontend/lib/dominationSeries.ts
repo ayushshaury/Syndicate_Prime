@@ -67,7 +67,7 @@ export const DOMINATION_SCHEDULE = [
 
 export const DOMINATION_RULEBOOK_SECTIONS = [
   {
-    code: '01 // REGISTRATION & ELIGIBILITY',
+    code: '01. REGISTRATION & ELIGIBILITY',
     title: 'Registration & Squad Rules',
     points: [
       'Registration is done exclusively through the official Google Form.',
@@ -79,7 +79,7 @@ export const DOMINATION_RULEBOOK_SECTIONS = [
     ],
   },
   {
-    code: '02 // MATCH FORMAT',
+    code: '02. MATCH FORMAT',
     title: 'Battle Royale Bracket',
     points: [
       'Battle Royale format across all rounds.',
@@ -90,7 +90,7 @@ export const DOMINATION_RULEBOOK_SECTIONS = [
     ],
   },
   {
-    code: '03 // ANTI-CHEAT & CONDUCT',
+    code: '03. FAIR PLAY & CONDUCT',
     title: 'Fair Play & Stream Delay',
     points: [
       'Gameplay is continuously monitored by organizers and live streamed with commentary (with stream delay to prevent stream sniping).',
@@ -99,7 +99,7 @@ export const DOMINATION_RULEBOOK_SECTIONS = [
     ],
   },
   {
-    code: '04 // SUBMISSION & TERMS',
+    code: '04. SUBMISSION & TERMS',
     title: 'Score Proof & Organizers',
     points: [
       'Each Team Leader must submit end-game match statistics screenshots with the team name within 15 minutes of match completion.',

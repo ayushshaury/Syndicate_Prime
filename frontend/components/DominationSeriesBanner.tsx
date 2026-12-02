@@ -1,9 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import {
+  ArrowDown,
   ArrowRight,
   BarChart3,
   Calendar,
@@ -19,19 +21,103 @@ import {
   DOMINATION_SERIES_EVENT,
   DOMINATION_SERIES_SLUG,
 } from '@/lib/dominationSeries';
-import { LiveCountdown } from './LiveCountdown';
+import dynamic from 'next/dynamic';
+const HourglassCountdown = dynamic(() => import('./HourglassCountdown'), { ssr: false });
 import { Scroll3DReveal } from './Scroll3D';
 
+function getKickoffTimeLeft(targetIso: string) {
+  const diff = Math.max(0, new Date(targetIso).getTime() - Date.now());
+  return {
+    days: Math.floor(diff / (1000 * 60 * 60 * 24)),
+    hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
+    minutes: Math.floor((diff / (1000 * 60)) % 60),
+    seconds: Math.floor((diff / 1000) % 60),
+  };
+}
+
+function BannerKickoffCountdown({ targetDate }: { targetDate: string }) {
+  const [timeLeft, setTimeLeft] = useState<ReturnType<typeof getKickoffTimeLeft> | null>(null);
+
+  useEffect(() => {
+    setTimeLeft(getKickoffTimeLeft(targetDate));
+    const id = setInterval(() => {
+      setTimeLeft(getKickoffTimeLeft(targetDate));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [targetDate]);
+
+  const tiles = [
+    { label: 'DAYS', value: timeLeft?.days ?? 0, live: false },
+    { label: 'HRS', value: timeLeft?.hours ?? 0, live: false },
+    { label: 'MIN', value: timeLeft?.minutes ?? 0, live: false },
+    { label: 'SEC', value: timeLeft?.seconds ?? 0, live: true },
+  ];
+
+  return (
+    <div className="inline-flex flex-col gap-2">
+      <div className="inline-flex items-center gap-2">
+        <span className="sp-live-dot" />
+        <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#ffb020]">
+          QUALIFIERS KICKOFF
+        </span>
+      </div>
+
+      <div className="flex items-center gap-2">
+        {tiles.map((tile, idx) => (
+          <React.Fragment key={tile.label}>
+            <div
+              className={`flex min-w-[54px] flex-col items-center rounded border px-2.5 py-2 sm:min-w-[62px] ${
+                tile.live
+                  ? 'border-[var(--sp-red)]/60 bg-[#1a090d]/95 shadow-[0_0_16px_rgba(255,40,70,0.22)]'
+                  : 'border-white/15 bg-[#080607]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+              }`}
+            >
+              <span
+                className={`font-numeric text-xl font-extrabold leading-none tabular-nums sm:text-2xl ${
+                  tile.live
+                    ? 'text-[var(--sp-red)] drop-shadow-[0_0_10px_rgba(255,40,70,0.75)]'
+                    : 'text-white'
+                }`}
+              >
+                {String(tile.value).padStart(2, '0')}
+              </span>
+              <span
+                className={`mt-1 text-[9px] font-bold uppercase tracking-[0.2em] ${
+                  tile.live ? 'text-[#ffb020]' : 'text-[var(--sp-muted)]'
+                }`}
+              >
+                {tile.label}
+              </span>
+            </div>
+            {idx < tiles.length - 1 && (
+              <span className="font-numeric text-sm font-bold text-white/25">:</span>
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function DominationSeriesBanner() {
+  const router = useRouter();
   const filled = DOMINATION_SERIES_EVENT.approvedTeamsCount ?? 36;
   const total = DOMINATION_SERIES_EVENT.slots;
   const pct = Math.min(100, Math.round((filled / total) * 100));
+  const seriesHubHref = `/events/${DOMINATION_SERIES_SLUG}`;
+
+  const handleCardClick = (e: React.MouseEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('a, button, [data-interactive-hourglass]')) return;
+    router.push(seriesHubHref);
+  };
 
   return (
     <Scroll3DReveal className="mt-10">
       <section
         aria-label="Domination Series: Extreme Rules Edition"
-        className="sp-hud-glass relative overflow-hidden p-6 md:p-9"
+        onClick={handleCardClick}
+        className="sp-hud-glass relative cursor-pointer overflow-hidden p-6 transition-colors hover:border-[var(--sp-red)]/60 md:p-9"
       >
         {/* Background banner wash */}
         <div className="pointer-events-none absolute inset-0 opacity-20">
@@ -63,13 +149,13 @@ export function DominationSeriesBanner() {
           className="pointer-events-none absolute bottom-2.5 right-2.5 h-3 w-3 border-b-2 border-r-2 border-[var(--sp-red)]"
         />
 
-        <div className="relative z-10 grid gap-8 lg:grid-cols-12 lg:items-center">
-          {/* Left Info */}
-          <div className="lg:col-span-7">
+        <div className="relative z-10 grid gap-8 lg:grid-cols-12 lg:items-stretch">
+          {/* Left Top Info + Digits Row */}
+          <div className="lg:col-span-7 lg:col-start-1">
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--sp-red)] bg-[var(--sp-red)]/15 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--sp-red)]">
                 <Flame className="h-3.5 w-3.5" />
-                FLAGSHIP SERIES // THIS WEEK
+                DOMINATION SERIES &middot; THIS WEEK
               </span>
               <span className="rounded-full border border-[#ffb020]/45 bg-[#ffb020]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#ffb020]">
                 FREE ENTRY · 48 SQUADS
@@ -92,10 +178,150 @@ export function DominationSeriesBanner() {
 
             {/* Countdown */}
             <div className="mt-5">
-              <LiveCountdown
-                targetDate={DOMINATION_QUALIFIERS_ISO}
-                label="Qualifiers Kickoff"
-              />
+              <BannerKickoffCountdown targetDate={DOMINATION_QUALIFIERS_ISO} />
+            </div>
+          </div>
+
+          {/* Right Panel on Desktop / Stacked Below Digits Row Below 1024px */}
+          <div className="h-[320px] w-full lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 lg:h-full lg:min-h-[420px]">
+            <HourglassCountdown targetDate={DOMINATION_QUALIFIERS_ISO} standalone />
+          </div>
+
+          {/* Left Bottom Stack: Stage 01, Stage 02, Free Entry + Chips + CTAs */}
+          <div className="lg:col-span-7 lg:col-start-1">
+            {/* Stage 01 -> Stage 02 Progression Squares + Free Entry Bar */}
+            <div className="space-y-4">
+              <div className="flex flex-col items-stretch gap-2.5 sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:gap-2">
+                {/* Stage 01 · Qualifiers Square */}
+                <div className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-[#ffb020]/35 bg-gradient-to-br from-[#ffb020]/[0.11] via-[#0e0a0b]/95 to-[#070506]/95 p-4 shadow-[0_12px_30px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,176,32,0.18)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#ffb020]/75 hover:shadow-[0_16px_34px_rgba(0,0,0,0.62),0_0_24px_rgba(255,176,32,0.16)] sm:aspect-square sm:p-3.5 xl:p-5">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#ffb020]/80 via-[#ffb020]/30 to-transparent"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="font-display pointer-events-none absolute -bottom-2 right-2.5 text-5xl leading-none text-[#ffb020]/[0.07] transition-transform duration-300 group-hover:scale-105 xl:text-6xl"
+                  >
+                    01
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-2 right-2 h-2.5 w-2.5 border-b border-r border-[#ffb020]/55"
+                  />
+
+                  <div className="relative z-10 flex items-center justify-between gap-1 text-[8px] font-bold uppercase tracking-[0.14em] text-[#ffb020] xl:text-[10px]">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#ffb020]/40 bg-[#ffb020]/10 px-1.5 py-0.5 xl:gap-1.5 xl:px-2">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#ffb020]" />
+                      STAGE 01
+                    </span>
+                    <span className="whitespace-nowrap text-[#ffb020]/90">FRI DEC 04 · 7 PM</span>
+                  </div>
+
+                  <div className="relative z-10 my-2.5 sm:my-auto sm:py-2">
+                    <span className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#ffb020]">
+                      Qualifiers
+                    </span>
+                    <p
+                      className="mt-1 text-sm font-bold uppercase leading-snug tracking-[0.06em] text-white xl:text-base"
+                      style={{ fontFamily: 'var(--font-heading)' }}
+                    >
+                      Max 12 Teams / Group · 2 Matches
+                    </p>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--sp-muted)] xl:text-xs">
+                      Bermuda &amp; Purgatory required. Cumulative points qualify 12 squads for further rounds.
+                    </p>
+                  </div>
+
+                  <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-2.5 text-[9px] font-bold uppercase tracking-[0.16em] text-white/75 xl:text-[10px]">
+                    <span className="text-[#ffb020]">12 / Pool</span>
+                    <span>Top 12 Advance</span>
+                  </div>
+                </div>
+
+                {/* Directional Progression Arrow: Qualifiers -> Grand Finals */}
+                <div
+                  aria-hidden="true"
+                  className="flex flex-row items-center justify-center gap-2 py-0.5 sm:flex-col sm:gap-1.5 sm:px-0.5"
+                >
+                  <div className="flex items-center">
+                    <span className="hidden h-[2px] w-3 bg-gradient-to-r from-[#ffb020]/20 to-[#ffb020]/80 sm:block xl:w-4" />
+                    <div className="relative flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-[#12090b] shadow-[0_0_20px_rgba(255,40,70,0.22),inset_0_1px_1px_rgba(255,255,255,0.16)]">
+                      <span className="absolute inset-0 rounded-full bg-gradient-to-r from-[#ffb020]/20 to-[var(--sp-red)]/25" />
+                      <ArrowRight className="relative z-10 hidden h-4 w-4 text-white sm:block" />
+                      <ArrowDown className="relative z-10 h-4 w-4 text-white sm:hidden" />
+                    </div>
+                    <span className="hidden h-[2px] w-3 bg-gradient-to-r from-[var(--sp-red)]/80 to-[var(--sp-red)]/20 sm:block xl:w-4" />
+                  </div>
+                  <span className="text-[8px] font-bold uppercase tracking-[0.2em] text-white/60 sm:text-center">
+                    Top 12
+                  </span>
+                </div>
+
+                {/* Stage 02 · Grand Finals Square */}
+                <div className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-[var(--sp-red)]/40 bg-gradient-to-br from-[var(--sp-red)]/[0.13] via-[#10080a]/95 to-[#070506]/95 p-4 shadow-[0_12px_30px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,40,70,0.22)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--sp-red)]/85 hover:shadow-[0_16px_34px_rgba(0,0,0,0.62),0_0_26px_rgba(255,40,70,0.2)] sm:aspect-square sm:p-3.5 xl:p-5">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[var(--sp-red)] via-[var(--sp-red)]/40 to-transparent"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="font-display pointer-events-none absolute -bottom-2 right-2.5 text-5xl leading-none text-[var(--sp-red)]/[0.08] transition-transform duration-300 group-hover:scale-105 xl:text-6xl"
+                  >
+                    02
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-2 right-2 h-2.5 w-2.5 border-b border-r border-[var(--sp-red)]/65"
+                  />
+
+                  <div className="relative z-10 flex items-center justify-between gap-1 text-[8px] font-bold uppercase tracking-[0.14em] text-[var(--sp-red)] xl:text-[10px]">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--sp-red)]/45 bg-[var(--sp-red)]/15 px-1.5 py-0.5 xl:gap-1.5 xl:px-2">
+                      <span className="sp-live-dot" />
+                      STAGE 02
+                    </span>
+                    <span className="whitespace-nowrap text-[var(--sp-red)]/95">SUN DEC 06 · 7 PM</span>
+                  </div>
+
+                  <div className="relative z-10 my-2.5 sm:my-auto sm:py-2">
+                    <span className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-[var(--sp-red)]">
+                      Grand Finals
+                    </span>
+                    <p
+                      className="mt-1 text-sm font-bold uppercase leading-snug tracking-[0.06em] text-white xl:text-base"
+                      style={{ fontFamily: 'var(--font-heading)' }}
+                    >
+                      12 Finalists · Live Streamed
+                    </p>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--sp-muted)] xl:text-xs">
+                      Extreme Rules: 15 pts Booyah + 2 pts per kill. End-game screenshot due within 15 min.
+                    </p>
+                  </div>
+
+                  <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-2.5 text-[9px] font-bold uppercase tracking-[0.16em] text-white/75 xl:text-[10px]">
+                    <span className="text-[var(--sp-red)]">15 Pt Booyah</span>
+                    <span>2 Pt / Kill</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded border border-white/10 bg-[#080607]/85 p-4">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.16em] text-[#ffb020]">
+                    <Trophy className="h-3.5 w-3.5" />
+                    {DOMINATION_SERIES_EVENT.prizePool}
+                  </span>
+                  <span className="font-numeric inline-flex items-center gap-1.5 font-bold text-white">
+                    <Users className="h-3.5 w-3.5 text-[var(--sp-red)]" />
+                    {filled}/{total}
+                  </span>
+                </div>
+                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full bg-gradient-to-r from-[var(--sp-red)] to-[#ffb020]"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
             </div>
 
             {/* Direct Quick Links into Separate Series Hub Sections */}
@@ -138,62 +364,6 @@ export function DominationSeriesBanner() {
                 Register Squad
                 <ArrowRight className="h-4 w-4" />
               </a>
-            </div>
-          </div>
-
-          {/* Right: Friday Qualifiers & Sunday Finale Cards + Slot Meter */}
-          <div className="space-y-4 lg:col-span-5">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-              <div className="sp-card sp-bracket-tl p-4">
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.22em] text-[#ffb020]">
-                  <span>STAGE 01 // QUALIFIERS</span>
-                  <span>FRI DEC 04 · 7 PM</span>
-                </div>
-                <p
-                  className="mt-1.5 text-base font-bold uppercase tracking-[0.08em] text-white"
-                  style={{ fontFamily: 'var(--font-heading)' }}
-                >
-                  Max 12 Teams / Group · 2 Matches
-                </p>
-                <p className="mt-1 text-xs text-[var(--sp-muted)]">
-                  Bermuda &amp; Purgatory required. Cumulative points qualify 12 squads for further rounds.
-                </p>
-              </div>
-
-              <div className="sp-card sp-bracket-tl p-4">
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--sp-red)]">
-                  <span>STAGE 02 // GRAND FINALS</span>
-                  <span>SUN DEC 06 · 7 PM</span>
-                </div>
-                <p
-                  className="mt-1.5 text-base font-bold uppercase tracking-[0.08em] text-white"
-                  style={{ fontFamily: 'var(--font-heading)' }}
-                >
-                  12 Finalists · Live Streamed
-                </p>
-                <p className="mt-1 text-xs text-[var(--sp-muted)]">
-                  Extreme Rules: 15 pts Booyah + 2 pts per kill. End-game screenshot due within 15 min.
-                </p>
-              </div>
-            </div>
-
-            <div className="rounded border border-white/10 bg-[#080607]/85 p-4">
-              <div className="flex items-center justify-between text-xs">
-                <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.16em] text-[#ffb020]">
-                  <Trophy className="h-3.5 w-3.5" />
-                  {DOMINATION_SERIES_EVENT.prizePool}
-                </span>
-                <span className="font-numeric inline-flex items-center gap-1.5 font-bold text-white">
-                  <Users className="h-3.5 w-3.5 text-[var(--sp-red)]" />
-                  {filled}/{total}
-                </span>
-              </div>
-              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                <div
-                  className="h-full bg-gradient-to-r from-[var(--sp-red)] to-[#ffb020]"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
             </div>
           </div>
         </div>

@@ -1,31 +1,102 @@
 'use client';
 
 import React, { forwardRef, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { ArrowDown } from 'lucide-react';
+import { DOMINATION_QUALIFIERS_ISO } from '@/lib/dominationSeries';
 import { HERO_CONFIG } from '@/lib/heroConfig';
 
-function CountUpNumber({ target }: { target: number }) {
-  const [val, setVal] = useState(0);
+interface TimeLeft {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+}
+
+function getTimeLeft(targetIso: string): TimeLeft {
+  const diff = Math.max(0, new Date(targetIso).getTime() - Date.now());
+  return {
+    days: Math.floor(diff / (1000 * 60 * 60 * 24)),
+    hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
+    minutes: Math.floor((diff / (1000 * 60)) % 60),
+    seconds: Math.floor((diff / 1000) % 60),
+  };
+}
+
+function CompactHudCountdown({ targetIso }: { targetIso: string }) {
+  const [timeLeft, setTimeLeft] = useState<TimeLeft | null>(null);
 
   useEffect(() => {
-    let frame = 0;
-    const totalFrames = 42;
-    const timer = setInterval(() => {
-      frame += 1;
-      const progress = Math.min(frame / totalFrames, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setVal(Math.round(eased * target));
-      if (frame >= totalFrames) clearInterval(timer);
-    }, 24);
-    return () => clearInterval(timer);
-  }, [target]);
+    setTimeLeft(getTimeLeft(targetIso));
+    const id = setInterval(() => {
+      setTimeLeft(getTimeLeft(targetIso));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [targetIso]);
 
-  return <>{val}</>;
+  const units = [
+    { label: 'DAYS', value: timeLeft?.days ?? 0, live: false },
+    { label: 'HRS', value: timeLeft?.hours ?? 0, live: false },
+    { label: 'MIN', value: timeLeft?.minutes ?? 0, live: false },
+    { label: 'SEC', value: timeLeft?.seconds ?? 0, live: true },
+  ];
+
+  return (
+    <div className="col-span-2 sm:col-span-1">
+      <p
+        className="text-[10px] font-bold uppercase tracking-[0.26em] text-white/70"
+        style={{ fontFamily: 'var(--font-body)' }}
+      >
+        QUALIFIERS KICKOFF
+      </p>
+
+      <div className="mt-1.5 inline-flex items-center">
+        {units.map((u, idx) => (
+          <React.Fragment key={u.label}>
+            <div className="flex min-w-[40px] flex-col items-center px-1.5 first:pl-0">
+              <span
+                className={`text-2xl font-extrabold leading-none tabular-nums md:text-[26px] ${
+                  u.live
+                    ? 'text-[var(--sp-red)] drop-shadow-[0_0_12px_rgba(255,40,70,0.75)]'
+                    : 'text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.18)]'
+                }`}
+                style={{ fontFamily: 'var(--font-heading)' }}
+              >
+                {String(u.value).padStart(2, '0')}
+              </span>
+              <span
+                className={`mt-1 text-[9px] font-bold uppercase tracking-[0.2em] ${
+                  u.live ? 'text-[#ffb020]' : 'text-[var(--sp-muted)]'
+                }`}
+                style={{ fontFamily: 'var(--font-body)' }}
+              >
+                {u.label}
+              </span>
+            </div>
+            {idx < units.length - 1 && (
+              <span
+                aria-hidden="true"
+                className="mx-1 h-7 w-px bg-gradient-to-b from-transparent via-white/15 to-transparent"
+              />
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="mt-1.5 h-px w-full max-w-[190px] bg-gradient-to-r from-[var(--sp-red)]/65 via-[#ffb020]/35 to-transparent"
+      />
+
+      <p className="mt-1 text-[11px] leading-snug text-[var(--sp-muted)]">
+        Friday Qualifiers &middot; Dec 4
+      </p>
+    </div>
+  );
 }
 
 export const HudBar = forwardRef<HTMLDivElement, { onScrollNext?: () => void }>(
   function HudBar({ onScrollNext }, ref) {
-    const [statPlayers, statEvents] = HERO_CONFIG.hud.stats;
     const { community } = HERO_CONFIG.hud;
 
     return (
@@ -53,8 +124,11 @@ export const HudBar = forwardRef<HTMLDivElement, { onScrollNext?: () => void }>(
           />
 
           <div className="grid grid-cols-2 items-center gap-3.5 md:grid-cols-2 lg:flex lg:justify-between lg:gap-6">
-            {/* 1. Radar / Globe Icon with Rotating Red Rings */}
-            <div className="col-span-2 flex items-center gap-3 sm:col-span-1 sm:gap-4">
+            {/* 1. Radar / Globe Icon + DOMINATION SERIES Redirect */}
+            <Link
+              href="/events/domination-series-extreme-rules"
+              className="group col-span-2 flex items-center gap-3 transition-opacity hover:opacity-95 sm:col-span-1 sm:gap-4"
+            >
               <div className="relative flex h-11 w-11 shrink-0 items-center justify-center sm:h-14 sm:w-14">
                 <span className="sp-spin-slow absolute inset-0 rounded-full border border-dashed border-[var(--sp-red)]/70" />
                 <span className="sp-spin-slow-reverse absolute inset-1.5 rounded-full border border-[var(--sp-amber)]/45" />
@@ -71,58 +145,38 @@ export const HudBar = forwardRef<HTMLDivElement, { onScrollNext?: () => void }>(
                 </svg>
               </div>
 
-              {/* 2. ACTIVE PLAYERS */}
+              {/* 2. DOMINATION SERIES */}
               <div>
                 <p
                   className="text-[10px] font-bold uppercase tracking-[0.26em] text-white/70"
                   style={{ fontFamily: 'var(--font-body)' }}
                 >
-                  {statPlayers.label}
+                  UPCOMING SERIES
                 </p>
                 <div className="mt-0.5 flex items-baseline gap-2">
                   <span
-                    className="text-2xl font-extrabold text-[var(--sp-red)] drop-shadow-[0_0_12px_rgba(255,40,70,0.65)] md:text-3xl"
+                    className="text-xl font-extrabold text-[var(--sp-red)] drop-shadow-[0_0_12px_rgba(255,40,70,0.65)] md:text-2xl"
                     style={{ fontFamily: 'var(--font-heading)' }}
                   >
-                    {statPlayers.prefix}
-                    <CountUpNumber target={statPlayers.value} />
+                    DOMINATION
                   </span>
                   <span
                     className="text-xs font-bold uppercase tracking-[0.2em] text-white"
                     style={{ fontFamily: 'var(--font-heading)' }}
                   >
-                    {statPlayers.unit}
+                    SERIES
                   </span>
                 </div>
-                <p className="mt-0.5 max-w-[200px] text-[11px] leading-snug text-[var(--sp-muted)]">
-                  {statPlayers.description}
+                <p className="mt-0.5 max-w-[205px] text-[11px] leading-snug text-[var(--sp-muted)]">
+                  Extreme Rules Edition &middot; Click to view series.
                 </p>
               </div>
-            </div>
+            </Link>
 
             <div className="hidden h-12 w-[1px] bg-white/10 lg:block" />
 
-            {/* 3. EVENTS LIVE */}
-            <div>
-              <p
-                className="text-[10px] font-bold uppercase tracking-[0.26em] text-white/70"
-                style={{ fontFamily: 'var(--font-body)' }}
-              >
-                {statEvents.label}
-              </p>
-              <div className="mt-0.5 flex items-baseline gap-2">
-                <span
-                  className="text-2xl font-extrabold text-[var(--sp-red)] drop-shadow-[0_0_12px_rgba(255,40,70,0.65)] md:text-3xl"
-                  style={{ fontFamily: 'var(--font-heading)' }}
-                >
-                  {statEvents.prefix}
-                  <CountUpNumber target={statEvents.value} />
-                </span>
-              </div>
-              <p className="mt-0.5 max-w-[210px] text-[11px] leading-snug text-[var(--sp-muted)]">
-                {statEvents.description}
-              </p>
-            </div>
+            {/* 3. DOMINATION SERIES COUNTDOWN */}
+            <CompactHudCountdown targetIso={DOMINATION_QUALIFIERS_ISO} />
 
             <div className="hidden h-12 w-[1px] bg-white/10 lg:block" />
 

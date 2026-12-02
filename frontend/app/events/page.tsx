@@ -44,7 +44,7 @@ export default function EventsPage() {
     <PageShell>
       <div className="sp-container py-14">
         <Scroll3DReveal>
-          <span className="sp-eyebrow text-[#ffb020]">01 // Tournaments</span>
+          <span className="sp-eyebrow text-[#ffb020]">Tournaments</span>
           <h1 className="font-heading mt-2 text-4xl text-[#f3dcdc] md:text-6xl">
             SYNDICATE <span className="text-[var(--sp-red)]">EVENTS</span>
           </h1>

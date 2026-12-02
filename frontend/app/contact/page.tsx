@@ -12,9 +12,9 @@ export default function ContactPage() {
     <PageShell>
       <div className="sp-container max-w-2xl py-16">
         <Scroll3DReveal>
-          <span className="sp-eyebrow text-[#ffb020]">06 // Support</span>
+          <span className="sp-eyebrow text-[#ffb020]">Support</span>
           <h1 className="font-heading mt-2 text-4xl text-[#f3dcdc] md:text-6xl">
-            CONTACT <span className="text-[var(--sp-red)]">OPS</span>
+            CONTACT <span className="text-[var(--sp-red)]">US</span>
           </h1>
           <p className="mt-2 text-sm text-[var(--sp-muted)]">
             Questions about tournament rules, roster changes, or sponsorships? Reach out below.

@@ -59,9 +59,9 @@ export default function AdminDashboardPage() {
       {/* Page Title Bar */}
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5">
         <div>
-          <span className="sp-eyebrow text-[#ffb020]">00 // Operations Overview</span>
+          <span className="sp-eyebrow text-[#ffb020]">Operations Overview</span>
           <h1 className="font-heading mt-1.5 text-2xl text-[#f3dcdc] md:text-3xl">
-            COMMAND <span className="text-[var(--sp-red)]">DECK</span>
+            ADMIN <span className="text-[var(--sp-red)]">DASHBOARD</span>
           </h1>
         </div>
 
@@ -78,7 +78,7 @@ export default function AdminDashboardPage() {
             className="sp-btn-secondary !rounded-lg !px-4 !py-2 !text-[11px]"
           >
             <Crosshair className="h-3.5 w-3.5" />
-            Match OCR
+            Match Scanner
           </Link>
           <Link
             href="/admin/domination-series"
@@ -119,14 +119,14 @@ export default function AdminDashboardPage() {
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ffb020]/45 bg-[#ffb020]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#ffb020]">
             <Flame className="h-3 w-3" />
-            ACTIVE FLAGSHIP TOURNAMENT
+            ACTIVE TOURNAMENT
           </span>
           <h2 className="font-heading mt-2.5 text-xl text-white md:text-2xl">
             DOMINATION SERIES: <span className="text-[var(--sp-red)]">EXTREME RULES EDITION</span>
           </h2>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[var(--sp-muted)] md:text-sm">
-            Manage private draft rosters from Google Form Excel sheets, randomize or fine-tune
-            qualifier pools, scan post-match screenshots with PaddleOCR, and publish live updates.
+            Manage draft rosters from Google Form Excel sheets, randomize or edit
+            qualifier pools, scan post-match screenshots, and publish live updates.
           </p>
         </div>
 

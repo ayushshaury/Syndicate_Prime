@@ -39,7 +39,7 @@ export default function TeamsPage() {
         <Scroll3DReveal>
           <div className="flex flex-col gap-4 border-b border-[var(--sp-line)] pb-6 md:flex-row md:items-end md:justify-between">
             <div>
-              <span className="sp-eyebrow text-[#ffb020]">03 // Published Rosters</span>
+              <span className="sp-eyebrow text-[#ffb020]">Published Rosters</span>
               <h1 className="font-heading mt-2 text-4xl text-[#f3dcdc] md:text-6xl">
                 APPROVED <span className="text-[var(--sp-red)]">TEAMS</span>
               </h1>

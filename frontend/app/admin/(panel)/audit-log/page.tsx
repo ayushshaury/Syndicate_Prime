@@ -24,7 +24,7 @@ export default function AdminAuditLogPage() {
   return (
     <div className="space-y-6">
       <div className="border-b border-white/10 pb-5">
-        <span className="sp-eyebrow text-[#ffb020]">05 // Security Ledger</span>
+        <span className="sp-eyebrow text-[#ffb020]">Audit History</span>
         <h1 className="font-heading mt-1.5 text-2xl text-[#f3dcdc] md:text-3xl">
           AUDIT <span className="text-[var(--sp-red)]">LOG</span>
         </h1>

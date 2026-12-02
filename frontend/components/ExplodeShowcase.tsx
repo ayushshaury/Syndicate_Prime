@@ -30,19 +30,19 @@ interface BeatCopy {
 
 const TEXT_BEATS: BeatCopy[] = [
   {
-    step: '01 // COMPOSITE CHASSIS',
-    heading: 'ARMOR ARCHITECTURE',
-    body: 'Precision-molded tactical plating engineered for competitive Free Fire contenders.',
+    step: 'BATTLE ROYALE',
+    heading: 'BUILT FOR SQUADS',
+    body: 'Full 4-player squads competing across Bermuda and Purgatory.',
   },
   {
-    step: '02 // KINETIC SEPARATION',
-    heading: 'SHARD DECONSTRUCTION',
-    body: 'Scroll-driven structural separation reveals every angled plate and outer contour.',
+    step: 'LIVE SCORING',
+    heading: 'EVERY MATCH COUNTS',
+    body: 'Placement points, kills, and standings updated after each match.',
   },
   {
-    step: '03 // SQUAD DEPLOYMENT',
-    heading: 'BUILT TO DOMINATE',
-    body: 'Reverse scroll locks every piece back into battle-ready formation for Season 01.',
+    step: 'FREE TO ENTER',
+    heading: 'READY TO COMPETE',
+    body: 'No entry fees. Claim your squad slot for Season 01.',
   },
 ];
 
@@ -611,7 +611,7 @@ export function ExplodeShowcase() {
                     className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#ffb020]"
                     style={{ fontFamily: 'var(--font-body)' }}
                   >
-                    SEPARATION // {String(progressPct).padStart(3, '0')}%
+                    SEASON 01 &middot; {String(progressPct).padStart(3, '0')}%
                   </span>
                   <div className="h-[2px] w-28 overflow-hidden bg-white/10">
                     <div

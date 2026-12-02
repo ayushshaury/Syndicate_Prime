@@ -38,17 +38,16 @@ const NAV_GROUPS: AdminNavGroup[] = [
   {
     title: 'Overview',
     items: [
-      { href: '/admin', label: 'Command Deck', icon: LayoutDashboard },
+      { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
     ],
   },
   {
-    title: 'Flagship Series',
+    title: 'Featured Series',
     items: [
       {
         href: '/admin/domination-series',
         label: 'Domination Series',
         icon: Flame,
-        badge: 'HUB',
       },
     ],
   },
@@ -58,7 +57,7 @@ const NAV_GROUPS: AdminNavGroup[] = [
       { href: '/admin/events', label: 'Events', icon: Trophy },
       { href: '/admin/teams', label: 'Teams Vault', icon: Lock },
       { href: '/admin/import', label: 'Excel Extractor', icon: FileSpreadsheet },
-      { href: '/admin/matches', label: 'Match OCR', icon: Crosshair },
+      { href: '/admin/matches', label: 'Match Scanner', icon: Crosshair },
     ],
   },
   {

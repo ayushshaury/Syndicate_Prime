@@ -136,7 +136,7 @@ export function HowToRegister() {
           >
             <div className="flex items-center justify-between">
               <span className="sp-eyebrow">
-                Step {current.step} {"//"} {current.short}
+                Step {current.step} &middot; {current.short}
               </span>
               <Icon className="h-6 w-6 text-[var(--sp-red)]" />
             </div>

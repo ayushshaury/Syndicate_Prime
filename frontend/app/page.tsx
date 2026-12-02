@@ -30,7 +30,7 @@ export default function HomePage() {
       <section className="border-b border-[var(--sp-line)] bg-[var(--sp-black)] py-20">
         <div className="sp-container">
           <Scroll3DReveal>
-            <span className="sp-eyebrow">05 // Compete for Free</span>
+            <span className="sp-eyebrow">Registration</span>
             <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
               How to Register
             </h2>
@@ -45,7 +45,7 @@ export default function HomePage() {
       <section className="border-b border-[var(--sp-line)] bg-[var(--sp-deep-black)] py-20">
         <div className="sp-container max-w-4xl">
           <Scroll3DReveal>
-            <span className="sp-eyebrow">06 // Rules &amp; Info</span>
+            <span className="sp-eyebrow">FAQ</span>
             <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
               Frequently Asked Questions
             </h2>
@@ -62,7 +62,7 @@ export default function HomePage() {
           <div className="sp-container">
             <div className="sp-hud-glass flex flex-col items-start justify-between gap-6 p-8 md:flex-row md:items-center md:p-12">
               <div>
-                <span className="sp-eyebrow text-[#ffb020]">07 // Enter Now</span>
+                <span className="sp-eyebrow text-[#ffb020]">Open Registration</span>
                 <h2 className="font-display mt-2 text-4xl text-[#f3dcdc] md:text-5xl">
                   READY TO CLAIM YOUR SLOT?
                 </h2>

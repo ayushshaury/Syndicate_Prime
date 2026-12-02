@@ -332,7 +332,7 @@ export default function DominationSeriesAdminPage() {
   const tabItems = [
     { id: 'teams' as HubTab, label: 'Teams & Excel', count: teams.length, icon: Users },
     { id: 'pools' as HubTab, label: 'Pools', count: pools.length, icon: Layers },
-    { id: 'screenshots' as HubTab, label: 'Match OCR', count: workspace?.matches.length ?? 0, icon: Crosshair },
+    { id: 'screenshots' as HubTab, label: 'Match Scanner', count: workspace?.matches.length ?? 0, icon: Crosshair },
     { id: 'leaderboard' as HubTab, label: 'Leaderboard', count: currentLbRows.length, icon: Trophy },
     { id: 'config' as HubTab, label: 'Settings & Rules', icon: Settings },
     { id: 'polls' as HubTab, label: 'Polls', count: workspace?.polls.length ?? 0, icon: Vote },
@@ -675,7 +675,7 @@ export default function DominationSeriesAdminPage() {
 
           {currentLbRows.length === 0 ? (
             <div className="sp-card !transform-none p-10 text-center text-sm text-[var(--sp-muted)]">
-              No match results saved yet. Scan team screenshots in the <strong>Match OCR</strong> tab
+              No match results saved yet. Scan team screenshots in the <strong>Match Scanner</strong> tab
               to populate standings automatically.
             </div>
           ) : (

@@ -43,13 +43,13 @@ export default function AdminLoginPage() {
         <div className="sp-hud-glass w-full p-8 md:p-10">
           <div className="sp-eyebrow text-[#ffb020]">
             <Shield className="h-4 w-4 text-[var(--sp-red)]" />
-            <span>00 // Command Authorization</span>
+            <span>Admin Sign In</span>
           </div>
           <h1 className="font-heading mt-3 text-3xl text-[#f3dcdc] md:text-4xl">
             ADMIN <span className="text-[var(--sp-red)]">SIGN IN</span>
           </h1>
           <p className="mt-2 text-sm text-[var(--sp-muted)]">
-            Protected operator access for Syndicate Prime event operations, rosters, pools, and OCR scoring.
+            Authorized access for Syndicate Prime events, rosters, pools, and match scoring.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-7 space-y-5">
@@ -92,7 +92,7 @@ export default function AdminLoginPage() {
               disabled={loading}
               className="sp-clay-pill w-full py-3 text-xs font-bold uppercase tracking-[0.2em] cursor-pointer disabled:opacity-50"
             >
-              {loading ? 'Authenticating...' : 'Enter Command Deck'}
+              {loading ? 'Signing in...' : 'Sign In'}
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>

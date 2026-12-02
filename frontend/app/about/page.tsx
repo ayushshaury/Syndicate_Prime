@@ -9,7 +9,7 @@ export default function AboutPage() {
     <PageShell>
       <div className="sp-container max-w-4xl py-16">
         <Scroll3DReveal>
-          <span className="sp-eyebrow text-[#ffb020]">05 // Our Mission</span>
+          <span className="sp-eyebrow text-[#ffb020]">Our Mission</span>
           <h1 className="font-heading mt-2 text-4xl text-[#f3dcdc] md:text-6xl">
             ABOUT <span className="text-[var(--sp-red)]">SYNDICATE PRIME</span>
           </h1>

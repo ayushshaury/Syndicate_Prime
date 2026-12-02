@@ -90,7 +90,7 @@ export default function LeaderboardPage() {
             <div>
               <div className="sp-eyebrow text-[#ffb020]">
                 <span className="sp-live-dot" />
-                <span>02 // Standings</span>
+                <span>Standings</span>
               </div>
               <h1 className="font-heading mt-2 text-4xl text-[#f3dcdc] md:text-6xl">
                 LIVE <span className="text-[var(--sp-red)]">LEADERBOARD</span>

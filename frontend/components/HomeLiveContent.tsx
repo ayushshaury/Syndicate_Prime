@@ -91,7 +91,7 @@ export function HomeLiveContent() {
           <Scroll3DReveal>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <span className="sp-eyebrow">01 // Tournaments</span>
+                <span className="sp-eyebrow">Tournaments</span>
                 <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
                   Featured Events
                 </h2>
@@ -119,7 +119,7 @@ export function HomeLiveContent() {
           <Scroll3DReveal>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <span className="sp-eyebrow text-[#ffb020]">02 // Standings</span>
+                <span className="sp-eyebrow text-[#ffb020]">Standings</span>
                 <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
                   Live Leaderboard
                 </h2>
@@ -153,7 +153,7 @@ export function HomeLiveContent() {
         <div className="sp-container grid gap-12 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <Scroll3DReveal>
-              <span className="sp-eyebrow">03 // Verified Squads</span>
+              <span className="sp-eyebrow">Squads</span>
               <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
                 Approved Teams
               </h2>
@@ -182,7 +182,7 @@ export function HomeLiveContent() {
           </div>
 
           <Scroll3DReveal delay={0.1} rotateY={-10} rotateX={12} className="lg:col-span-5">
-            <span className="sp-eyebrow">04 // Community Voice</span>
+            <span className="sp-eyebrow">Polls</span>
             <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
               Active Poll
             </h2>

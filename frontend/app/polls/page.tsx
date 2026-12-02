@@ -25,7 +25,7 @@ export default function PollsPage() {
     <PageShell>
       <div className="sp-container py-14">
         <Scroll3DReveal>
-          <span className="sp-eyebrow text-[#ffb020]">04 // Community Voice</span>
+          <span className="sp-eyebrow text-[#ffb020]">Community Polls</span>
           <h1 className="font-heading mt-2 text-4xl text-[#f3dcdc] md:text-6xl">
             COMMUNITY <span className="text-[var(--sp-red)]">POLLS</span>
           </h1>

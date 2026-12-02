@@ -52,7 +52,7 @@ export default function AdminEventsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5">
         <div>
-          <span className="sp-eyebrow text-[#ffb020]">01 // Tournament Directory</span>
+          <span className="sp-eyebrow text-[#ffb020]">Tournament Directory</span>
           <h1 className="font-heading mt-1.5 text-2xl text-[#f3dcdc] md:text-3xl">
             EVENTS <span className="text-[var(--sp-red)]">MANAGEMENT</span>
           </h1>
