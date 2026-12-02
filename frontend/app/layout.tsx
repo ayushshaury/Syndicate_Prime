@@ -1,5 +1,13 @@
 import type { Metadata } from 'next';
-import { Anton, Cinzel, Michroma, Orbitron, Playfair_Display, Rajdhani } from 'next/font/google';
+import {
+  Anton,
+  Chakra_Petch,
+  Cinzel,
+  Michroma,
+  Orbitron,
+  Playfair_Display,
+  Rajdhani,
+} from 'next/font/google';
 import '@/styles/theme.css';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
@@ -44,6 +52,12 @@ const michroma = Michroma({
   variable: '--font-michroma',
 });
 
+const chakraPetch = Chakra_Petch({
+  weight: ['500', '600', '700'],
+  subsets: ['latin'],
+  variable: '--font-chakra-petch',
+});
+
 export const metadata: Metadata = {
   title: 'Syndicate Prime | Free Fire Esports Platform',
   description:
@@ -58,7 +72,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${anton.variable} ${orbitron.variable} ${rajdhani.variable} ${playfair.variable} ${cinzel.variable} ${michroma.variable}`}
+      className={`${anton.variable} ${orbitron.variable} ${rajdhani.variable} ${playfair.variable} ${cinzel.variable} ${michroma.variable} ${chakraPetch.variable}`}
     >
       <body className="flex min-h-screen flex-col bg-[var(--sp-black)] text-white antialiased">
         <AuthProvider>

@@ -8,8 +8,8 @@ export const DOMINATION_REGISTRATION_URL =
 export const MAX_SQUADS_PER_POOL = 12;
 export const FINALS_QUALIFIER_SLOTS = 12;
 
-// This week: Friday Dec 4, 2026 (Qualifiers) & Sunday Dec 6, 2026 (Finale)
-export const DOMINATION_QUALIFIERS_ISO = '2026-12-04T19:00:00+05:30';
+// This week: Saturday Dec 5, 2026 (Qualifiers) & Sunday Dec 6, 2026 (Finale)
+export const DOMINATION_QUALIFIERS_ISO = '2026-12-05T19:00:00+05:30';
 export const DOMINATION_FINALE_ISO = '2026-12-06T19:00:00+05:30';
 
 export const DOMINATION_SERIES_EVENT: TournamentEvent = {
@@ -17,7 +17,7 @@ export const DOMINATION_SERIES_EVENT: TournamentEvent = {
   slug: DOMINATION_SERIES_SLUG,
   title: 'Domination Series: Extreme Rules Edition',
   subtitle:
-    'Friday Qualifiers (Dec 4) · Sunday Grand Finale (Dec 6) · Full 4-Player Squads · 2 Pts/Kill Extreme Rules',
+    'Saturday Qualifiers (Dec 5) · Sunday Grand Finale (Dec 6) · Full 4-Player Squads · 2 Pts/Kill Extreme Rules',
   status: 'registration_open',
   mode: 'squad',
   squadSize: 4,
@@ -37,8 +37,8 @@ export const DOMINATION_SERIES_EVENT: TournamentEvent = {
 export const DOMINATION_SCHEDULE = [
   {
     id: 'qualifiers',
-    dayLabel: 'THIS FRIDAY · DEC 04',
-    timeLabel: '7:00 PM IST',
+    dayLabel: 'THIS SATURDAY · DEC 05',
+    timeLabel: 'TIME TBA',
     title: 'GROUP QUALIFIERS',
     badge: 'MAX 12 TEAMS / GROUP · 2 MATCHES',
     summary:
@@ -52,7 +52,7 @@ export const DOMINATION_SCHEDULE = [
   {
     id: 'finale',
     dayLabel: 'THIS SUNDAY · DEC 06',
-    timeLabel: '7:00 PM IST',
+    timeLabel: 'TIME TBA',
     title: 'GRAND FINALS',
     badge: 'TOP 12 SQUADS · LIVE STREAMED',
     summary:

@@ -48,4 +48,5 @@
   --font-signature: var(--font-playfair), "Playfair Display", Georgia, serif;
   --font-cinema: var(--font-cinzel), "Cinzel", Georgia, serif;
   --font-hud: var(--font-michroma), "Michroma", sans-serif;
+  --font-stratum: "Stratum2", "Stratum 2", var(--font-chakra-petch), "Chakra Petch", sans-serif;
 }

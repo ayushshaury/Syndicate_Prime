@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import gsap from 'gsap';
@@ -26,8 +26,6 @@ import {
 } from 'lucide-react';
 import {
   buildTournamentPools,
-  DOMINATION_LEADERBOARD_FINALE,
-  DOMINATION_LEADERBOARD_QUALIFIERS,
   DOMINATION_QUALIFIERS_ISO,
   DOMINATION_REGISTRATION_URL,
   DOMINATION_RULEBOOK_SECTIONS,
@@ -35,7 +33,6 @@ import {
   DOMINATION_SCORING_MATRIX,
   DOMINATION_SERIES_EVENT,
   DOMINATION_SERIES_SLUG,
-  DOMINATION_SERIES_TEAMS,
   DOMINATION_TIEBREAKERS,
   FINALS_QUALIFIER_SLOTS,
   MAX_SQUADS_PER_POOL,
@@ -45,8 +42,10 @@ import { LeaderboardRow, Team, TournamentEvent } from '@/lib/types';
 import { PageShell } from './PageShell';
 import { StatusBadge } from './StatusBadge';
 import { LiveCountdown } from './LiveCountdown';
-import { TopThreePodium } from './TopThreePodium';
 import { LeaderboardTable } from './LeaderboardTable';
+import { LockedLeaderboardView } from './LockedLeaderboardView';
+import { LockedTeamsView } from './LockedTeamsView';
+import { TopThreePodium } from './TopThreePodium';
 import { Tilt3DCard } from './Scroll3D';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -65,18 +64,16 @@ type SectionId = (typeof SECTION_LINKS)[number]['id'];
 export function DominationSeriesHub() {
   const [event, setEvent] = useState<TournamentEvent>(DOMINATION_SERIES_EVENT);
   const [dbConnected, setDbConnected] = useState(false);
-  const [teams, setTeams] = useState<Team[]>(DOMINATION_SERIES_TEAMS);
+  const [teams, setTeams] = useState<Team[]>([]);
   const [lbScope, setLbScope] = useState<'qualifiers' | 'finale' | 'overall'>('qualifiers');
-  const [lbDbConnected, setLbDbConnected] = useState(false);
-  const [rows, setRows] = useState<LeaderboardRow[]>(DOMINATION_LEADERBOARD_QUALIFIERS);
+  const [leaderboardPublished, setLeaderboardPublished] = useState(false);
+  const [rows, setRows] = useState<LeaderboardRow[]>([]);
   const [topPlayers, setTopPlayers] = useState<
     Array<{ playerId: string; ign: string; teamTag: string; kills: number; damage: number }>
   >([]);
   const [refreshingLb, setRefreshingLb] = useState(false);
   const [activePoolId, setActivePoolId] = useState<string>('all');
-  const [previewSquadCount, setPreviewSquadCount] = useState<number>(
-    DOMINATION_SERIES_EVENT.approvedTeamsCount ?? 36
-  );
+  const [previewSquadCount, setPreviewSquadCount] = useState<number>(0);
   const [activeSection, setActiveSection] = useState<SectionId>('overview');
   const [squadQuery, setSquadQuery] = useState('');
   const [spotlight, setSpotlight] = useState<{ x: number; y: number; active: boolean }>({
@@ -91,35 +88,14 @@ export function DominationSeriesHub() {
   const slotBarRef = useRef<HTMLDivElement>(null);
   const connectorBeamRef = useRef<HTMLDivElement>(null);
 
-  // Fetch live event details + admin-published teams & pools from DB
-  useEffect(() => {
-    apiFetch<{ event: TournamentEvent; dbConnected?: boolean }>(
-      `/events/${DOMINATION_SERIES_SLUG}`
-    )
-      .then((res) => {
-        if (res.event) {
-          setDbConnected(true);
-          setEvent(res.event);
-          setTeams(res.event.teams || []);
-          if (typeof res.event.approvedTeamsCount === 'number' && res.event.approvedTeamsCount > 0) {
-            setPreviewSquadCount(res.event.approvedTeamsCount);
-          }
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  const loadSeriesLeaderboard = async (scope: 'qualifiers' | 'finale' | 'overall') => {
-    setRefreshingLb(true);
-    const fallbackRows =
-      scope === 'finale'
-        ? DOMINATION_LEADERBOARD_FINALE
-        : DOMINATION_LEADERBOARD_QUALIFIERS;
-
-    try {
+  const loadSeriesLeaderboard = useCallback(
+    (scope: 'qualifiers' | 'finale' | 'overall' = lbScope) => {
+      setRefreshingLb(true);
       const apiScope = scope === 'finale' ? 'day-2' : scope === 'qualifiers' ? 'day-1' : 'overall';
-      const res = await apiFetch<{
-        rows: LeaderboardRow[];
+      apiFetch<{
+        leaderboardPublished?: boolean;
+        event?: { leaderboardPublished?: boolean } | null;
+        rows?: LeaderboardRow[];
         topPlayers?: Array<{
           playerId: string;
           ign: string;
@@ -128,27 +104,59 @@ export function DominationSeriesHub() {
           damage: number;
         }>;
         dbConnected: boolean;
-      }>(`/leaderboard?eventSlug=${DOMINATION_SERIES_SLUG}&scope=${apiScope}`);
-      if (res.dbConnected) {
-        setLbDbConnected(true);
-        setRows(res.rows || []);
-        setTopPlayers(res.topPlayers || []);
-      } else {
-        setRows(fallbackRows);
-      }
-    } catch {
-      if (!lbDbConnected) setRows(fallbackRows);
-    } finally {
-      setRefreshingLb(false);
-    }
-  };
+      }>(`/leaderboard?eventSlug=${DOMINATION_SERIES_SLUG}&scope=${apiScope}`)
+        .then((res) => {
+          if (res.dbConnected) {
+            const published = Boolean(
+              res.leaderboardPublished ?? res.event?.leaderboardPublished
+            );
+            setLeaderboardPublished(published);
+            setRows(published ? res.rows || [] : []);
+            setTopPlayers(published ? res.topPlayers || [] : []);
+          }
+        })
+        .catch(() => {})
+        .finally(() => setRefreshingLb(false));
+    },
+    [lbScope]
+  );
+
+  // Live sync event details, approved count, admin-published teams, pools & leaderboard from DB
+  const fetchLiveEventState = useCallback(() => {
+    apiFetch<{ event: TournamentEvent; dbConnected?: boolean }>(
+      `/events/${DOMINATION_SERIES_SLUG}`
+    )
+      .then((res) => {
+        if (res.event) {
+          setDbConnected(true);
+          setEvent(res.event);
+          setTeams(res.event.teams || []);
+          setLeaderboardPublished(Boolean(res.event.leaderboardPublished));
+          if (typeof res.event.approvedTeamsCount === 'number') {
+            setPreviewSquadCount(res.event.approvedTeamsCount);
+          }
+        }
+      })
+      .catch(() => {});
+    loadSeriesLeaderboard(lbScope);
+  }, [lbScope, loadSeriesLeaderboard]);
 
   useEffect(() => {
-    loadSeriesLeaderboard(lbScope);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lbScope]);
+    fetchLiveEventState();
+    const interval = setInterval(fetchLiveEventState, 15000);
+    const onFocusOrShow = () => {
+      if (!document.hidden) fetchLiveEventState();
+    };
+    window.addEventListener('focus', onFocusOrShow);
+    document.addEventListener('visibilitychange', onFocusOrShow);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrShow);
+      document.removeEventListener('visibilitychange', onFocusOrShow);
+    };
+  }, [fetchLiveEventState]);
 
-  const filled = event.approvedTeamsCount ?? (dbConnected ? teams.length : 36);
+  const filled = dbConnected ? (event.approvedTeamsCount ?? teams.length) : 0;
   const totalSlots = event.slots || 48;
   const pct = Math.min(100, Math.round((filled / totalSlots) * 100));
   const registrationUrl = event.registrationUrl || DOMINATION_REGISTRATION_URL;
@@ -420,9 +428,13 @@ export function DominationSeriesHub() {
             <div className="lg:col-span-7">
               <div className="ds-hero-stagger flex flex-wrap items-center gap-2.5">
                 <StatusBadge status={event.status} />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#b80c24]/70 bg-[#2b0409]/90 px-3 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[#ff4d63]">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#ff2846]" />
+                  REGISTRATION CLOSES SOON
+                </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ffb020]/50 bg-[#ffb020]/10 px-3 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[#ffb020]">
                   <Flame className="h-3 w-3" />
-                  THIS WEEK &middot; FRIDAY &amp; SUNDAY
+                  THIS WEEK &middot; SATURDAY &amp; SUNDAY
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-[var(--sp-red)]/40 bg-[var(--sp-red)]/10 px-3 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--sp-red)]">
                   <Zap className="h-3 w-3" />
@@ -452,7 +464,7 @@ export function DominationSeriesHub() {
                   </p>
                   <p className="mt-1 flex items-center gap-1.5 text-xs font-bold text-white">
                     <Calendar className="h-3.5 w-3.5 shrink-0 text-[#ffb020]" />
-                    Fri Dec 4
+                    Sat Dec 5
                   </p>
                 </div>
                 <div className="rounded border border-white/10 bg-[#0d080a]/85 p-3 backdrop-blur-sm">
@@ -544,9 +556,17 @@ export function DominationSeriesHub() {
 
                   {/* Live Series Kickoff Countdown */}
                   <div className="mt-5">
-                    <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--sp-muted)]">
-                      Friday Qualifiers Kickoff
-                    </p>
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <p
+                        className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#d61830]"
+                        style={{ fontFamily: 'var(--font-cinema)' }}
+                      >
+                        Saturday Qualifiers Kickoff
+                      </p>
+                      <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#ff4d63]">
+                        Registration Closes Soon
+                      </span>
+                    </div>
                     <LiveCountdown targetDate={DOMINATION_QUALIFIERS_ISO} label="" />
                   </div>
 
@@ -629,79 +649,87 @@ export function DominationSeriesHub() {
                 </h2>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {(
-                  [
-                    { id: 'qualifiers', label: 'Friday Qualifiers' },
-                    { id: 'finale', label: 'Sunday Finale' },
-                    { id: 'overall', label: 'Overall' },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setLbScope(tab.id)}
-                    className={`cursor-pointer rounded-full px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] transition-all ${
-                      lbScope === tab.id
-                        ? 'sp-clay-pill'
-                        : 'border border-[var(--sp-red)]/30 bg-white/[0.03] text-[var(--sp-muted)] hover:border-[var(--sp-red)] hover:text-white'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+              {leaderboardPublished && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      { id: 'qualifiers', label: 'Saturday Qualifiers' },
+                      { id: 'finale', label: 'Sunday Finale' },
+                      { id: 'overall', label: 'Overall' },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setLbScope(tab.id)}
+                      className={`cursor-pointer rounded-full px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] transition-all ${
+                        lbScope === tab.id
+                          ? 'sp-clay-pill'
+                          : 'border border-[var(--sp-red)]/30 bg-white/[0.03] text-[var(--sp-muted)] hover:border-[var(--sp-red)] hover:text-white'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
 
-                <button
-                  type="button"
-                  onClick={() => loadSeriesLeaderboard(lbScope)}
-                  className="sp-btn-secondary !rounded-full !px-3.5 !py-2 !text-xs"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${refreshingLb ? 'animate-spin' : ''}`} />
-                  Sync
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => loadSeriesLeaderboard(lbScope)}
+                    className="sp-btn-secondary !rounded-full !px-3.5 !py-2 !text-xs"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${refreshingLb ? 'animate-spin' : ''}`} />
+                    Sync
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="ds-reveal-card mt-8">
-              {rows.length > 0 ? (
+              {!leaderboardPublished ? (
+                <LockedLeaderboardView />
+              ) : rows.length > 0 ? (
                 <>
                   <TopThreePodium rows={rows} />
                   <div className="mt-6">
                     <LeaderboardTable rows={rows} searchable />
                   </div>
+                  {topPlayers.length > 0 && (
+                    <div className="mt-10">
+                      <h3
+                        className="text-xl font-bold uppercase tracking-[0.08em] text-white"
+                        style={{ fontFamily: 'var(--font-heading)' }}
+                      >
+                        TOP <span className="text-[var(--sp-red)]">FRAGGERS</span>
+                      </h3>
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                        {topPlayers.slice(0, 5).map((p, idx) => (
+                          <Tilt3DCard key={p.playerId}>
+                            <div className="sp-card sp-bracket-tl p-4">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="font-numeric font-bold text-[#ffb020]">
+                                  #{idx + 1}
+                                </span>
+                                <span className="font-numeric text-[var(--sp-muted)]">
+                                  [{p.teamTag}]
+                                </span>
+                              </div>
+                              <p className="mt-2 truncate font-bold text-white">{p.ign}</p>
+                              <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2 font-numeric text-xs">
+                                <span className="font-bold text-[var(--sp-red)]">
+                                  {p.kills} Kills
+                                </span>
+                                <span className="text-[var(--sp-muted)]">{p.damage} DMG</span>
+                              </div>
+                            </div>
+                          </Tilt3DCard>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </>
               ) : (
                 <div className="sp-hud-glass p-10 text-center text-sm text-[var(--sp-muted)]">
-                  No match results published for this stage yet. Standings update automatically as
-                  admins upload post-match screenshots.
-                </div>
-              )}
-
-              {topPlayers.length > 0 && (
-                <div className="mt-10">
-                  <h3
-                    className="text-xl font-bold uppercase tracking-[0.08em] text-white"
-                    style={{ fontFamily: 'var(--font-heading)' }}
-                  >
-                    TOP <span className="text-[var(--sp-red)]">FRAGGERS</span>
-                  </h3>
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                    {topPlayers.slice(0, 5).map((p, idx) => (
-                      <Tilt3DCard key={p.playerId}>
-                        <div className="sp-card sp-bracket-tl p-4">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-numeric font-bold text-[#ffb020]">#{idx + 1}</span>
-                            <span className="font-numeric text-[var(--sp-muted)]">[{p.teamTag}]</span>
-                          </div>
-                          <p className="mt-2 truncate font-bold text-white">{p.ign}</p>
-                          <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2 font-numeric text-xs">
-                            <span className="font-bold text-[var(--sp-red)]">{p.kills} Kills</span>
-                            <span className="text-[var(--sp-muted)]">{p.damage} DMG</span>
-                          </div>
-                        </div>
-                      </Tilt3DCard>
-                    ))}
-                  </div>
+                  Leaderboard is live — awaiting first published match results.
                 </div>
               )}
             </div>
@@ -860,7 +888,7 @@ export function DominationSeriesHub() {
           </div>
         </section>
 
-        {/* SECTION 04: FRIDAY QUALIFIERS & SUNDAY FINALE CONNECTED BRACKET TIMELINE */}
+        {/* SECTION 04: SATURDAY QUALIFIERS & SUNDAY FINALE CONNECTED BRACKET TIMELINE */}
         <section id="schedule" className="ds-reveal-group border-b border-[var(--sp-line)] bg-[#0c0708]/75 py-16 md:py-20">
           <div className="sp-container">
             <div className="ds-reveal-card flex flex-wrap items-end justify-between gap-4">
@@ -870,7 +898,7 @@ export function DominationSeriesHub() {
                   className="mt-2 text-3xl font-bold uppercase tracking-[0.08em] text-[#f3dcdc] md:text-4xl"
                   style={{ fontFamily: 'var(--font-heading)' }}
                 >
-                  FRIDAY QUALIFIERS &amp;{' '}
+                  SATURDAY QUALIFIERS &amp;{' '}
                   <span className="text-[var(--sp-red)]">SUNDAY FINALE</span>
                 </h2>
               </div>
@@ -884,7 +912,7 @@ export function DominationSeriesHub() {
             {/* Animated Progression Connector Strip (Desktop) */}
             <div className="mt-8 hidden items-center gap-4 px-2 lg:flex">
               <span className="font-numeric shrink-0 text-xs font-bold uppercase tracking-[0.2em] text-[var(--sp-red)]">
-                FRIDAY QUALIFIERS
+                SATURDAY QUALIFIERS
               </span>
               <div className="relative h-[2px] flex-1 overflow-hidden bg-white/10">
                 <div
@@ -915,7 +943,7 @@ export function DominationSeriesHub() {
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="rounded-full border border-[#ffb020]/45 bg-[#ffb020]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#ffb020]">
-                        {stage.dayLabel} &middot; {stage.timeLabel}
+                        {stage.dayLabel}
                       </span>
                       <span className="font-numeric text-xs font-bold uppercase tracking-widest text-[var(--sp-red)]">
                         {stage.badge}
@@ -1135,16 +1163,9 @@ export function DominationSeriesHub() {
               </div>
             </div>
 
-            {dbConnected && teams.length === 0 ? (
-              <div className="sp-hud-glass ds-reveal-card mt-8 p-10 text-center">
-                <Lock className="mx-auto h-7 w-7 text-[#ffb020]" />
-                <h3 className="font-heading mt-3 text-xl text-white">
-                  SQUAD LINEUPS PENDING ADMIN PUBLICATION
-                </h3>
-                <p className="mx-auto mt-2 max-w-xl text-sm text-[var(--sp-muted)]">
-                  Registered team cards are reviewed privately by tournament admins and become visible
-                  here once published.
-                </p>
+            {teams.length === 0 ? (
+              <div className="ds-reveal-card mt-8">
+                <LockedTeamsView />
               </div>
             ) : (
               <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

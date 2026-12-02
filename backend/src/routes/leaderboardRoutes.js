@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { Event } from '../models/Event.js';
 import { LeaderboardSnapshot } from '../models/Match.js';
-import { computeEventTopPlayers } from '../services/scoringService.js';
+import { computeEventTopPlayers, syncEventResultsWithTeams } from '../services/scoringService.js';
 import { isDatabaseConnected } from '../config/db.js';
 
 const router = Router();
@@ -51,12 +51,18 @@ router.get('/leaderboard', async (req, res, next) => {
       return res.json({ event: null, events: [], rows: [], topPlayers: [], dbConnected: true });
     }
 
-    const snapshot = await LeaderboardSnapshot.findOne({
-      eventId: event._id,
-      scope: String(scope),
-    }).lean();
+    await syncEventResultsWithTeams(event._id);
 
-    const topPlayers = await computeEventTopPlayers(event._id, scope, 10);
+    const isPublished = Boolean(event.leaderboardPublished);
+    const [snapshot, topPlayers] = isPublished
+      ? await Promise.all([
+          LeaderboardSnapshot.findOne({
+            eventId: event._id,
+            scope: String(scope),
+          }).lean(),
+          computeEventTopPlayers(event._id, scope, 10),
+        ])
+      : [null, []];
 
     return res.json({
       event: {
@@ -64,6 +70,7 @@ router.get('/leaderboard', async (req, res, next) => {
         title: event.title,
         slug: event.slug,
         status: event.status,
+        leaderboardPublished: isPublished,
       },
       events: activeEvents.map((e) => ({
         id: e._id.toString(),
@@ -72,6 +79,7 @@ router.get('/leaderboard', async (req, res, next) => {
         status: e.status,
       })),
       scope,
+      leaderboardPublished: isPublished,
       computedAt: snapshot?.computedAt || null,
       rows: snapshot?.rows || [],
       topPlayers,

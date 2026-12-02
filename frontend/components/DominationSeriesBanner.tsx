@@ -15,12 +15,14 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
+import { apiFetch } from '@/lib/api';
 import {
   DOMINATION_QUALIFIERS_ISO,
   DOMINATION_REGISTRATION_URL,
   DOMINATION_SERIES_EVENT,
   DOMINATION_SERIES_SLUG,
 } from '@/lib/dominationSeries';
+import { TournamentEvent } from '@/lib/types';
 import dynamic from 'next/dynamic';
 const HourglassCountdown = dynamic(() => import('./HourglassCountdown'), { ssr: false });
 import { Scroll3DReveal } from './Scroll3D';
@@ -54,40 +56,70 @@ function BannerKickoffCountdown({ targetDate }: { targetDate: string }) {
   ];
 
   return (
-    <div className="inline-flex flex-col gap-2">
-      <div className="inline-flex items-center gap-2">
-        <span className="sp-live-dot" />
-        <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#ffb020]">
-          QUALIFIERS KICKOFF
+    <div className="inline-flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="inline-flex items-center gap-2">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-[#e81c36] shadow-[0_0_10px_#e81c36]" />
+          <span
+            className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#d61830]"
+            style={{ fontFamily: 'var(--font-cinema)' }}
+          >
+            QUALIFIERS KICKOFF · SAT DEC 05
+          </span>
+        </span>
+        <span className="rounded-full border border-[#b80c24]/60 bg-[#2b0409]/90 px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-[#ff4d63]">
+          Registration Closes Soon
         </span>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-start gap-2">
         {tiles.map((tile, idx) => (
           <React.Fragment key={tile.label}>
-            <div
-              className={`flex min-w-[54px] flex-col items-center rounded border px-2.5 py-2 sm:min-w-[62px] ${tile.live
-                  ? 'border-[var(--sp-red)]/60 bg-[#1a090d]/95 shadow-[0_0_16px_rgba(255,40,70,0.22)]'
-                  : 'border-white/15 bg-[#080607]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+            <div className="relative flex flex-col items-center">
+              <div
+                className={`relative flex min-w-[54px] flex-col items-center overflow-hidden rounded border px-2.5 py-2.5 sm:min-w-[62px] ${
+                  tile.live
+                    ? 'border-[#b80c24]/85 bg-gradient-to-b from-[#2b050b] via-[#120306] to-[#050102] shadow-[0_0_24px_rgba(165,0,24,0.45)]'
+                    : 'border-[#610b16]/70 bg-gradient-to-b from-[#170508] via-[#0b0305] to-[#040102] shadow-[inset_0_1px_0_rgba(255,215,210,0.09)]'
                 }`}
-            >
-              <span
-                className={`font-numeric text-xl font-extrabold leading-none tabular-nums sm:text-2xl ${tile.live
-                    ? 'text-[var(--sp-red)] drop-shadow-[0_0_10px_rgba(255,40,70,0.75)]'
-                    : 'text-white'
-                  }`}
               >
-                {String(tile.value).padStart(2, '0')}
-              </span>
-              <span
-                className={`mt-1 text-[9px] font-bold uppercase tracking-[0.2em] ${tile.live ? 'text-[#ffb020]' : 'text-[var(--sp-muted)]'
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#c9142b]/80 to-transparent"
+                />
+                <span
+                  className={`text-xl font-bold leading-none tabular-nums sm:text-2xl ${
+                    tile.live
+                      ? 'text-[#e81c36] drop-shadow-[0_0_14px_rgba(232,28,54,0.85)]'
+                      : 'text-[#f2eae3]'
                   }`}
-              >
-                {tile.label}
-              </span>
+                  style={{ fontFamily: 'var(--font-cinema)' }}
+                >
+                  {String(tile.value).padStart(2, '0')}
+                </span>
+                <span
+                  className={`mt-1.5 text-[9px] font-bold uppercase tracking-[0.22em] ${
+                    tile.live ? 'text-[#ff5c72]' : 'text-[#8c7b79]'
+                  }`}
+                >
+                  {tile.label}
+                </span>
+              </div>
+              {tile.live && (
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 28 14"
+                  className="-mt-0.5 h-3 w-7 overflow-visible"
+                >
+                  <path
+                    d="M4 0 Q8 4 9 8 A2.5 2.5 0 1 1 5 8 Q6 4 4 0 Z M18 0 Q21 5 21.5 10.5 A2.2 2.2 0 1 1 17.5 10.5 Q18 5 18 0 Z"
+                    fill="#9e0418"
+                  />
+                </svg>
+              )}
             </div>
             {idx < tiles.length - 1 && (
-              <span className="font-numeric text-sm font-bold text-white/25">:</span>
+              <span className="mt-3 text-sm font-bold text-[#780e1c]">:</span>
             )}
           </React.Fragment>
         ))}
@@ -98,8 +130,38 @@ function BannerKickoffCountdown({ targetDate }: { targetDate: string }) {
 
 export function DominationSeriesBanner() {
   const router = useRouter();
-  const filled = DOMINATION_SERIES_EVENT.approvedTeamsCount ?? 36;
-  const total = DOMINATION_SERIES_EVENT.slots;
+  const [liveEvent, setLiveEvent] = useState<TournamentEvent | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const syncEvent = () => {
+      apiFetch<{ event?: TournamentEvent }>(`/events/${DOMINATION_SERIES_SLUG}`)
+        .then((res) => {
+          if (active && res.event) {
+            setLiveEvent(res.event);
+          }
+        })
+        .catch(() => {});
+    };
+
+    syncEvent();
+    const interval = setInterval(syncEvent, 15000);
+    const onFocusOrShow = () => {
+      if (!document.hidden) syncEvent();
+    };
+    window.addEventListener('focus', onFocusOrShow);
+    document.addEventListener('visibilitychange', onFocusOrShow);
+    return () => {
+      active = false;
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrShow);
+      document.removeEventListener('visibilitychange', onFocusOrShow);
+    };
+  }, []);
+
+  const currentEvent = liveEvent || DOMINATION_SERIES_EVENT;
+  const filled = liveEvent ? (liveEvent.approvedTeamsCount ?? 0) : 0;
+  const total = currentEvent.slots || 48;
   const pct = Math.min(100, Math.round((filled / total) * 100));
   const seriesHubHref = `/events/${DOMINATION_SERIES_SLUG}`;
 
@@ -157,6 +219,9 @@ export function DominationSeriesBanner() {
               <span className="rounded-full border border-[#ffb020]/45 bg-[#ffb020]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#ffb020]">
                 FREE ENTRY · 48 SQUADS
               </span>
+              <span className="rounded-full border border-[#b80c24]/60 bg-[#2b0409]/90 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#ff4d63]">
+                REGISTRATION CLOSES SOON
+              </span>
             </div>
 
             <h2
@@ -211,7 +276,7 @@ export function DominationSeriesBanner() {
                       <span className="h-1.5 w-1.5 rounded-full bg-[#ffb020]" />
                       STAGE 01
                     </span>
-                    <span className="whitespace-nowrap text-[#ffb020]/90">FRI DEC 04 · 7 PM</span>
+                    <span className="whitespace-nowrap text-[#ffb020]/90">SAT DEC 05</span>
                   </div>
 
                   <div className="relative z-10 my-2.5 sm:my-auto sm:py-2">
@@ -276,7 +341,7 @@ export function DominationSeriesBanner() {
                       <span className="sp-live-dot" />
                       STAGE 02
                     </span>
-                    <span className="whitespace-nowrap text-[var(--sp-red)]/95">SUN DEC 06 · 7 PM</span>
+                    <span className="whitespace-nowrap text-[var(--sp-red)]/95">SUN DEC 06</span>
                   </div>
 
                   <div className="relative z-10 my-2.5 sm:my-auto sm:py-2">

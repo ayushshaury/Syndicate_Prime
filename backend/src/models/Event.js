@@ -81,6 +81,7 @@ const eventSchema = new mongoose.Schema(
     featured: { type: Boolean, default: false },
     teamsPublished: { type: Boolean, default: false },
     poolsPublished: { type: Boolean, default: false },
+    leaderboardPublished: { type: Boolean, default: false },
     maxTeamsPerPool: { type: Number, default: 12, min: 2, max: 48 },
     scoringConfig: {
       killPoints: { type: Number, default: 1 },

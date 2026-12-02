@@ -5,8 +5,11 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Calendar, Clock, Flame, ShieldAlert, Sparkles, Trophy, Users } from 'lucide-react';
+import { LeaderboardTable } from '@/components/LeaderboardTable';
 import { LockedLeaderboardView } from '@/components/LockedLeaderboardView';
-import { PollCard } from '@/components/PollCard';
+import { LockedPollView } from '@/components/LockedPollView';
+import { LockedTeamsView } from '@/components/LockedTeamsView';
+import { TopThreePodium } from '@/components/TopThreePodium';
 import { apiFetch } from '@/lib/api';
 import {
   DOMINATION_QUALIFIERS_ISO,
@@ -14,8 +17,8 @@ import {
   DOMINATION_SERIES_EVENT,
   DOMINATION_SERIES_SLUG,
 } from '@/lib/dominationSeries';
-import { Poll, Team, TournamentEvent } from '@/lib/types';
-import { Scroll3DGrid, Scroll3DReveal, Tilt3DCard } from '@/components/Scroll3D';
+import { LeaderboardRow, TournamentEvent } from '@/lib/types';
+import { Scroll3DReveal, Tilt3DCard } from '@/components/Scroll3D';
 
 const MOCK_EVENT_SLUGS = new Set([
   'crimson-clash-invitational',
@@ -26,10 +29,10 @@ const MOCK_EVENT_SLUGS = new Set([
 export function HomeLiveContent() {
   const router = useRouter();
   const [featuredEvent, setFeaturedEvent] = useState<TournamentEvent>(DOMINATION_SERIES_EVENT);
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [poll, setPoll] = useState<Poll | null>(null);
+  const [dbSynced, setDbSynced] = useState(false);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
+  const [leaderboardPublished, setLeaderboardPublished] = useState(false);
   const [liveEventTitle, setLiveEventTitle] = useState('');
-  const [loading, setLoading] = useState(true);
   const [countdownText, setCountdownText] = useState('');
 
   useEffect(() => {
@@ -54,47 +57,55 @@ export function HomeLiveContent() {
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([
-      apiFetch<{ event?: TournamentEvent; dbConnected?: boolean }>(
-        `/events/${DOMINATION_SERIES_SLUG}`
-      ).then((res) => {
-        if (active && res.event) {
-          setFeaturedEvent(res.event);
-        }
-      }),
-      apiFetch<{
-        event: { title: string; slug?: string } | null;
-        dbConnected: boolean;
-      }>('/leaderboard?scope=overall').then((res) => {
-        if (
-          active &&
-          res.dbConnected &&
-          res.event &&
-          !MOCK_EVENT_SLUGS.has(res.event.slug || '')
-        ) {
-          setLiveEventTitle(res.event.title);
-        }
-      }),
-      apiFetch<{ teams: Team[]; dbConnected: boolean }>('/teams').then((res) => {
-        if (active && res.dbConnected) {
-          setTeams((res.teams || []).slice(0, 6));
-        }
-      }),
-      apiFetch<{ polls: Poll[]; dbConnected: boolean }>('/polls').then((res) => {
-        if (active && res.dbConnected && res.polls.length > 0) {
-          setPoll(res.polls[0]);
-        }
-      }),
-    ]).finally(() => {
-      if (active) setLoading(false);
-    });
+    const syncLive = () => {
+      Promise.allSettled([
+        apiFetch<{ event?: TournamentEvent; dbConnected?: boolean }>(
+          `/events/${DOMINATION_SERIES_SLUG}`
+        ).then((res) => {
+          if (active && res.event) {
+            setDbSynced(true);
+            setFeaturedEvent(res.event);
+          }
+        }),
+        apiFetch<{
+          event: { title: string; slug?: string; leaderboardPublished?: boolean } | null;
+          leaderboardPublished?: boolean;
+          rows?: LeaderboardRow[];
+          dbConnected: boolean;
+        }>(`/leaderboard?eventSlug=${DOMINATION_SERIES_SLUG}&scope=overall`).then((res) => {
+          if (
+            active &&
+            res.dbConnected &&
+            res.event &&
+            !MOCK_EVENT_SLUGS.has(res.event.slug || '')
+          ) {
+            setLiveEventTitle(res.event.title);
+            const published = Boolean(
+              res.leaderboardPublished ?? res.event.leaderboardPublished
+            );
+            setLeaderboardPublished(published);
+            setLeaderboard(published ? (res.rows || []).slice(0, 5) : []);
+          }
+        }),
+      ]);
+    };
 
+    syncLive();
+    const interval = setInterval(syncLive, 15000);
+    const onFocusOrShow = () => {
+      if (!document.hidden) syncLive();
+    };
+    window.addEventListener('focus', onFocusOrShow);
+    document.addEventListener('visibilitychange', onFocusOrShow);
     return () => {
       active = false;
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrShow);
+      document.removeEventListener('visibilitychange', onFocusOrShow);
     };
   }, []);
 
-  const filledSlots = featuredEvent.approvedTeamsCount ?? DOMINATION_SERIES_EVENT.approvedTeamsCount ?? 36;
+  const filledSlots = dbSynced ? (featuredEvent.approvedTeamsCount ?? 0) : 0;
   const totalSlots = featuredEvent.slots || 48;
   const slotPct = Math.min(100, Math.round((filledSlots / totalSlots) * 100));
   const seriesHref = `/events/${DOMINATION_SERIES_SLUG}`;
@@ -197,30 +208,40 @@ export function HomeLiveContent() {
                   {/* Left Visual Stage Card */}
                   <div className="flex flex-col justify-between p-6 md:p-8 lg:col-span-5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ffb020]/60 bg-[#090608]/85 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#ffb020] shadow-[0_0_16px_rgba(255,176,32,0.2)] backdrop-blur-md">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#ffb020]" />
-                        REGISTRATION OPEN
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#b80c24]/75 bg-[#240409]/90 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#ff4d63] shadow-[0_0_18px_rgba(180,0,24,0.38)] backdrop-blur-md">
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#ff2846]" />
+                        REGISTRATION CLOSES SOON
                       </span>
                       <span className="rounded-full border border-white/20 bg-[#090608]/80 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-white backdrop-blur-md">
                         FREE ENTRY
                       </span>
                     </div>
 
-                    {/* Live Kickoff Floating HUD */}
-                    <div className="mt-24 rounded-xl border border-white/15 bg-[#090608]/80 p-4 backdrop-blur-md lg:mt-0">
+                    {/* Horror Kickoff Floating HUD */}
+                    <div className="relative mt-24 overflow-hidden rounded-xl border border-[#780e1c]/75 bg-gradient-to-b from-[#170508]/95 via-[#0b0305]/95 to-[#050102]/95 p-4 shadow-[0_14px_34px_rgba(0,0,0,0.85),0_0_26px_rgba(140,0,20,0.32)] backdrop-blur-md lg:mt-0">
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#c9142b] to-transparent"
+                      />
                       <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.2em]">
-                        <span className="inline-flex items-center gap-1.5 text-[#ffb020]">
+                        <span
+                          className="inline-flex items-center gap-1.5 text-[#d61830]"
+                          style={{ fontFamily: 'var(--font-cinema)' }}
+                        >
                           <Clock className="h-3.5 w-3.5" />
                           QUALIFIERS KICKOFF
                         </span>
-                        <span className="text-white/60">SEASON 01</span>
+                        <span className="text-[#8c7b79]">SAT DEC 05</span>
                       </div>
-                      <p className="font-numeric mt-2 text-lg font-extrabold tracking-[0.14em] text-white sm:text-xl">
+                      <p
+                        className="mt-2.5 text-lg font-bold tracking-[0.14em] text-[#f2eae3] drop-shadow-[0_0_14px_rgba(232,28,54,0.4)] sm:text-xl"
+                        style={{ fontFamily: 'var(--font-cinema)' }}
+                      >
                         {countdownText || '00D : 00H : 00M : 00S'}
                       </p>
-                      <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/75">
-                        <span>4-Player Squads</span>
-                        <span className="text-[var(--sp-red)]">{totalSlots - filledSlots} Slots Left</span>
+                      <div className="mt-3 flex items-center justify-between border-t border-[#5e0b16]/50 pt-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#9e8e8c]">
+                        <span>Enter Before The Bloodbath</span>
+                        <span className="text-[#ff3352]">{totalSlots - filledSlots} Slots Left</span>
                       </div>
                     </div>
                   </div>
@@ -262,7 +283,7 @@ export function HomeLiveContent() {
                           </p>
                           <p className="mt-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.1em] text-white">
                             <Calendar className="h-3.5 w-3.5 shrink-0 text-[#ffb020]" />
-                            Fri Dec 04 &middot; 7 PM
+                            Sat Dec 05
                           </p>
                         </div>
                         <div className="rounded-xl border border-[var(--sp-red)]/35 bg-[var(--sp-red)]/[0.08] p-3.5 transition-colors group-hover:border-[var(--sp-red)]/60">
@@ -271,7 +292,7 @@ export function HomeLiveContent() {
                           </p>
                           <p className="mt-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.1em] text-white">
                             <Trophy className="h-3.5 w-3.5 shrink-0 text-[var(--sp-red)]" />
-                            Sun Dec 06 &middot; 7 PM
+                            Sun Dec 06
                           </p>
                         </div>
                         <div className="rounded-xl border border-white/15 bg-white/[0.03] p-3.5">
@@ -357,9 +378,20 @@ export function HomeLiveContent() {
             </div>
           </Scroll3DReveal>
 
-          <Scroll3DReveal delay={0.08} className="mt-10">
-            <LockedLeaderboardView compact />
-          </Scroll3DReveal>
+          {leaderboardPublished && leaderboard.length > 0 ? (
+            <>
+              <Scroll3DReveal delay={0.08} rotateX={14} className="mt-10">
+                <TopThreePodium rows={leaderboard} />
+              </Scroll3DReveal>
+              <Scroll3DReveal delay={0.14} rotateX={10} className="mt-6">
+                <LeaderboardTable rows={leaderboard} compact />
+              </Scroll3DReveal>
+            </>
+          ) : (
+            <Scroll3DReveal delay={0.08} className="mt-10">
+              <LockedLeaderboardView compact />
+            </Scroll3DReveal>
+          )}
         </div>
       </section>
 
@@ -373,50 +405,18 @@ export function HomeLiveContent() {
                 Approved Teams
               </h2>
             </Scroll3DReveal>
-            {teams.length === 0 ? (
-              <div className="sp-hud-glass mt-8 p-8 text-center text-sm text-[var(--sp-muted)]">
-                {loading ? 'Loading approved squads...' : 'No approved teams published yet.'}
-              </div>
-            ) : (
-              <Scroll3DGrid className="mt-8 grid gap-4 sm:grid-cols-2">
-                {teams.map((team) => (
-                  <Tilt3DCard key={team.id}>
-                    <Link
-                      href={`/teams/${team.slug}`}
-                      className="sp-card flex items-center justify-between p-4"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="inline-flex h-10 w-12 items-center justify-center border border-[var(--sp-line)] bg-[var(--sp-black)] font-numeric text-sm font-bold text-[var(--sp-red)]">
-                          {team.tag}
-                        </span>
-                        <div>
-                          <p className="font-semibold text-white">{team.name}</p>
-                          <p className="text-xs text-[var(--sp-muted)]">{team.region}</p>
-                        </div>
-                      </div>
-                      <ArrowRight className="h-4 w-4 text-[var(--sp-muted)]" />
-                    </Link>
-                  </Tilt3DCard>
-                ))}
-              </Scroll3DGrid>
-            )}
+            <Scroll3DReveal delay={0.08} className="mt-8">
+              <LockedTeamsView compact />
+            </Scroll3DReveal>
           </div>
 
-          <Scroll3DReveal delay={0.1} rotateY={-10} rotateX={12} className="lg:col-span-5">
+          <Scroll3DReveal delay={0.1} className="lg:col-span-5">
             <span className="sp-eyebrow">Polls</span>
             <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
               Active Poll
             </h2>
             <div className="mt-8">
-              {poll ? (
-                <Tilt3DCard>
-                  <PollCard poll={poll} />
-                </Tilt3DCard>
-              ) : (
-                <div className="sp-hud-glass p-8 text-center text-sm text-[var(--sp-muted)]">
-                  {loading ? 'Loading active poll...' : 'No active community polls right now.'}
-                </div>
-              )}
+              <LockedPollView />
             </div>
           </Scroll3DReveal>
         </div>

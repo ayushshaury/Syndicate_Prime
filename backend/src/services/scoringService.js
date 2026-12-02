@@ -1,6 +1,7 @@
 import { DEFAULT_PLACEMENT_POINTS, Event } from '../models/Event.js';
 import { Match, MatchResult, LeaderboardSnapshot } from '../models/Match.js';
-import { Player } from '../models/Team.js';
+import { Registration } from '../models/Registration.js';
+import { Player, Team } from '../models/Team.js';
 
 export function calculateMatchScore(placement, kills, scoringConfig = {}) {
   const killMultiplier = scoringConfig.killPoints ?? scoringConfig.killPoint ?? 1;
@@ -235,4 +236,84 @@ export async function computeEventTopPlayers(eventId, scope = 'overall', limit =
   return Array.from(playerAgg.values())
     .sort((a, b) => (b.kills !== a.kills ? b.kills - a.kills : b.damage - a.damage))
     .slice(0, limit);
+}
+
+export async function recomputeAllEventScopes(eventId) {
+  await Promise.all([
+    recomputeEventLeaderboard(eventId, 'overall'),
+    recomputeEventLeaderboard(eventId, 'day-1'),
+    recomputeEventLeaderboard(eventId, 'day-2'),
+  ]);
+}
+
+/**
+ * Removes MatchResult documents belonging to deleted or unlinked teams for an event
+ * and guarantees LeaderboardSnapshots reflect only active teams in that event.
+ */
+export async function syncEventResultsWithTeams(eventId) {
+  if (!eventId) return;
+
+  const [event, matchIds, regs, snapshots] = await Promise.all([
+    Event.findById(eventId).select('slug').lean(),
+    Match.find({ eventId }).distinct('_id'),
+    Registration.find({ eventId }).select('teamId').lean(),
+    LeaderboardSnapshot.find({ eventId }).select('scope rows.teamId').lean(),
+  ]);
+
+  const regTeamIds = new Set(regs.map((r) => r.teamId?.toString()).filter(Boolean));
+  const enforceRegistration = event?.slug === 'domination-series-extreme-rules' || regTeamIds.size > 0;
+
+  if (matchIds.length === 0) {
+    const hasStaleSnapshot = snapshots.some((s) => (s.rows || []).length > 0);
+    if (hasStaleSnapshot) {
+      await recomputeAllEventScopes(eventId);
+    }
+    return;
+  }
+
+  const results = await MatchResult.find({ matchId: { $in: matchIds } })
+    .select('_id teamId playerStats')
+    .lean();
+
+  const candidateTeamIds = Array.from(
+    new Set(results.map((r) => r.teamId?.toString()).filter(Boolean))
+  );
+  const existingTeams =
+    candidateTeamIds.length > 0
+      ? await Team.find({ _id: { $in: candidateTeamIds } }).distinct('_id')
+      : [];
+  const existingTeamIds = new Set(existingTeams.map((id) => id.toString()));
+
+  const staleResultIds = [];
+  const affectedPlayerIds = new Set();
+  const validResultTeamIds = new Set();
+
+  for (const r of results) {
+    const tid = r.teamId?.toString();
+    const isValidTeam = Boolean(tid && existingTeamIds.has(tid) && (!enforceRegistration || regTeamIds.has(tid)));
+    if (!isValidTeam) {
+      staleResultIds.push(r._id);
+      for (const ps of r.playerStats || []) {
+        if (ps.playerId) affectedPlayerIds.add(ps.playerId.toString());
+      }
+    } else if (tid) {
+      validResultTeamIds.add(tid);
+    }
+  }
+
+  if (staleResultIds.length > 0) {
+    await MatchResult.deleteMany({ _id: { $in: staleResultIds } });
+    if (affectedPlayerIds.size > 0) {
+      await recomputePlayerCareerStats(Array.from(affectedPlayerIds));
+    }
+    await recomputeAllEventScopes(eventId);
+    return;
+  }
+
+  const snapshotHasOrphan = snapshots.some((s) =>
+    (s.rows || []).some((row) => !validResultTeamIds.has(String(row.teamId || '')))
+  );
+  if (snapshotHasOrphan) {
+    await recomputeAllEventScopes(eventId);
+  }
 }

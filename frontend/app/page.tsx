@@ -62,7 +62,7 @@ export default function HomePage() {
           <div className="sp-container">
             <div className="sp-hud-glass flex flex-col items-start justify-between gap-6 p-8 md:flex-row md:items-center md:p-12">
               <div>
-                <span className="sp-eyebrow text-[#ffb020]">Open Registration</span>
+                <span className="sp-eyebrow text-[#ff4d63]">Registration Closes Soon</span>
                 <h2 className="font-display mt-2 text-4xl text-[#f3dcdc] md:text-5xl">
                   READY TO CLAIM YOUR SLOT?
                 </h2>

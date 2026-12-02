@@ -18,6 +18,7 @@ import {
   Search,
   Settings,
   Trophy,
+  UserPlus,
   Users,
   Vote,
 } from 'lucide-react';
@@ -83,6 +84,23 @@ export default function DominationSeriesAdminPage() {
 
   // Teams Vault state
   const [showImporter, setShowImporter] = useState(false);
+  const [showManualEntry, setShowManualEntry] = useState(false);
+  const [manualError, setManualError] = useState('');
+  const [manualTeam, setManualTeam] = useState({
+    teamName: '',
+    teamTag: '',
+    leaderName: '',
+    region: 'India',
+    groupNo: 1,
+    slotNo: 1,
+    isPublished: false,
+    players: [
+      { ign: '', ffUid: '', role: 'IGL' },
+      { ign: '', ffUid: '', role: 'Rusher' },
+      { ign: '', ffUid: '', role: 'Sniper' },
+      { ign: '', ffUid: '', role: 'Support' },
+    ],
+  });
   const [teamFilter, setTeamFilter] = useState<'all' | 'draft' | 'published'>('all');
   const [teamSearch, setTeamSearch] = useState('');
 
@@ -133,6 +151,17 @@ export default function DominationSeriesAdminPage() {
 
   useEffect(() => {
     loadWorkspace();
+    const interval = setInterval(loadWorkspace, 15000);
+    const onFocusOrShow = () => {
+      if (!document.hidden) loadWorkspace();
+    };
+    window.addEventListener('focus', onFocusOrShow);
+    document.addEventListener('visibilitychange', onFocusOrShow);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrShow);
+      document.removeEventListener('visibilitychange', onFocusOrShow);
+    };
   }, [loadWorkspace]);
 
   const event = workspace?.event;
@@ -192,6 +221,27 @@ export default function DominationSeriesAdminPage() {
       await loadWorkspace();
       setStatusFeedback(
         next ? 'Qualifier pools published to the public hub.' : 'Pools hidden from public view.'
+      );
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const toggleLeaderboardPublish = async () => {
+    if (!event) return;
+    setBusyAction(true);
+    setStatusFeedback('');
+    try {
+      const next = !event.leaderboardPublished;
+      await apiFetch(`/admin/events/${event.id}/leaderboard/publish`, {
+        method: 'POST',
+        body: JSON.stringify({ leaderboardPublished: next }),
+      });
+      await loadWorkspace();
+      setStatusFeedback(
+        next
+          ? 'Live leaderboard published across all public pages.'
+          : 'Public leaderboards locked behind the Bloodbath overlay.'
       );
     } finally {
       setBusyAction(false);
@@ -300,6 +350,67 @@ export default function DominationSeriesAdminPage() {
     }
   };
 
+  const handleCreateManualTeam = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!event) return;
+    const cleanName = manualTeam.teamName.trim();
+    const cleanTag = manualTeam.teamTag.trim().toUpperCase().slice(0, 5);
+    if (!cleanName || !cleanTag) {
+      setManualError('Team Name and Tag are required.');
+      return;
+    }
+    const validPlayers = manualTeam.players
+      .map((p) => ({
+        ign: p.ign.trim(),
+        ffUid: p.ffUid.trim(),
+        role: p.role || 'Flex',
+      }))
+      .filter((p) => p.ign.length > 0);
+
+    setManualError('');
+    setBusyAction(true);
+    try {
+      await apiFetch('/admin/teams', {
+        method: 'POST',
+        body: JSON.stringify({
+          eventId: event.id,
+          teamName: cleanName,
+          teamTag: cleanTag,
+          region: manualTeam.region.trim() || 'India',
+          leaderName: manualTeam.leaderName.trim() || validPlayers[0]?.ign || '',
+          groupNo: Number(manualTeam.groupNo) || 1,
+          slotNo: Number(manualTeam.slotNo) || teams.length + 1,
+          players: validPlayers,
+          isPublished: manualTeam.isPublished,
+        }),
+      });
+      await loadWorkspace();
+      setStatusFeedback(
+        `Added team "${cleanName}" [${cleanTag}] as ${manualTeam.isPublished ? 'Live' : 'Draft'}.`
+      );
+      setShowManualEntry(false);
+      setManualTeam({
+        teamName: '',
+        teamTag: '',
+        leaderName: '',
+        region: 'India',
+        groupNo: manualTeam.groupNo,
+        slotNo: teams.length + 2,
+        isPublished: false,
+        players: [
+          { ign: '', ffUid: '', role: 'IGL' },
+          { ign: '', ffUid: '', role: 'Rusher' },
+          { ign: '', ffUid: '', role: 'Sniper' },
+          { ign: '', ffUid: '', role: 'Support' },
+        ],
+      });
+    } catch (err) {
+      setManualError(err instanceof Error ? err.message : 'Failed to create team card.');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
   const togglePollClose = async (poll: AdminPoll) => {
     setBusyAction(true);
     try {
@@ -356,7 +467,7 @@ export default function DominationSeriesAdminPage() {
               {event && <StatusBadge status={event.status} />}
               <span className="inline-flex items-center gap-1 rounded-full border border-[#ffb020]/45 bg-[#ffb020]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#ffb020]">
                 <Flame className="h-3 w-3" />
-                Friday Qualifiers · Sunday Finale
+                Saturday Qualifiers · Sunday Finale
               </span>
             </div>
             <h1 className="font-heading mt-2 text-2xl text-[#f3dcdc] md:text-3xl">
@@ -393,6 +504,20 @@ export default function DominationSeriesAdminPage() {
             >
               {event?.poolsPublished ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
               {event?.poolsPublished ? 'Pools Live' : 'Publish Pools'}
+            </button>
+
+            <button
+              type="button"
+              disabled={busyAction}
+              onClick={toggleLeaderboardPublish}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider transition-colors disabled:opacity-40 ${
+                event?.leaderboardPublished
+                  ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'border-white/15 bg-[#080607]/85 text-[#ffb020] hover:border-[var(--sp-red)]'
+              }`}
+            >
+              {event?.leaderboardPublished ? <Eye className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+              {event?.leaderboardPublished ? 'Leaderboard Live' : 'Publish Leaderboard'}
             </button>
 
             <Link
@@ -533,7 +658,36 @@ export default function DominationSeriesAdminPage() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setShowImporter((s) => !s)}
+                onClick={() => {
+                  setShowManualEntry((s) => {
+                    const next = !s;
+                    if (next) {
+                      setShowImporter(false);
+                      setManualError('');
+                      setManualTeam((prev) => ({ ...prev, slotNo: teams.length + 1 }));
+                    }
+                    return next;
+                  });
+                }}
+                className={
+                  showManualEntry
+                    ? 'sp-btn-secondary !rounded-lg !px-3.5 !py-2 !text-[11px]'
+                    : 'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#ffb020]/50 bg-[#ffb020]/10 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#ffb020] transition-colors hover:bg-[#ffb020]/20'
+                }
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                {showManualEntry ? 'Hide Manual Entry' : 'Manual Entry'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowImporter((s) => {
+                    const next = !s;
+                    if (next) setShowManualEntry(false);
+                    return next;
+                  });
+                }}
                 className={
                   showImporter
                     ? 'sp-btn-secondary !rounded-lg !px-3.5 !py-2 !text-[11px]'
@@ -570,6 +724,200 @@ export default function DominationSeriesAdminPage() {
             </div>
           </div>
 
+          {showManualEntry && (
+            <form
+              onSubmit={handleCreateManualTeam}
+              className="sp-hud-glass space-y-5 p-5 md:p-6"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#ffb020]">
+                    Manual Squad Entry
+                  </span>
+                  <h3 className="font-heading mt-0.5 text-lg text-white">
+                    CREATE PRIVATE OR LIVE TEAM CARD
+                  </h3>
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-white/85">
+                  <input
+                    type="checkbox"
+                    checked={manualTeam.isPublished}
+                    onChange={(e) =>
+                      setManualTeam((prev) => ({ ...prev, isPublished: e.target.checked }))
+                    }
+                    className="h-4 w-4 accent-[var(--sp-red)]"
+                  />
+                  <span>Publish immediately</span>
+                </label>
+              </div>
+
+              {manualError && (
+                <div className="rounded-lg border border-[var(--sp-red)]/60 bg-[var(--sp-red)]/10 px-3.5 py-2 text-xs font-medium text-[#ff6b80]">
+                  {manualError}
+                </div>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                <div className="lg:col-span-2">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+                    Team Name *
+                  </label>
+                  <input
+                    required
+                    value={manualTeam.teamName}
+                    onChange={(e) =>
+                      setManualTeam((prev) => ({ ...prev, teamName: e.target.value }))
+                    }
+                    placeholder="e.g. Crimson Vipers"
+                    className="mt-1 h-9 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+                    Tag (max 5) *
+                  </label>
+                  <input
+                    required
+                    maxLength={5}
+                    value={manualTeam.teamTag}
+                    onChange={(e) =>
+                      setManualTeam((prev) => ({
+                        ...prev,
+                        teamTag: e.target.value.toUpperCase(),
+                      }))
+                    }
+                    placeholder="CVP"
+                    className="mt-1 h-9 w-full rounded-lg border border-white/15 bg-[#080607] px-3 font-numeric text-xs uppercase text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+                    Team Leader
+                  </label>
+                  <input
+                    value={manualTeam.leaderName}
+                    onChange={(e) =>
+                      setManualTeam((prev) => ({ ...prev, leaderName: e.target.value }))
+                    }
+                    placeholder="Optional (defaults to P1)"
+                    className="mt-1 h-9 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+                    Pool #
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={12}
+                    value={manualTeam.groupNo}
+                    onChange={(e) =>
+                      setManualTeam((prev) => ({
+                        ...prev,
+                        groupNo: Math.max(1, Number(e.target.value) || 1),
+                      }))
+                    }
+                    className="mt-1 h-9 w-full rounded-lg border border-white/15 bg-[#080607] px-3 font-numeric text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+                    Region
+                  </label>
+                  <input
+                    value={manualTeam.region}
+                    onChange={(e) =>
+                      setManualTeam((prev) => ({ ...prev, region: e.target.value }))
+                    }
+                    placeholder="India"
+                    className="mt-1 h-9 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-xs text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+                  4-Player Squad Roster (Optional UIDs auto-generate if left blank)
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {manualTeam.players.map((player, idx) => (
+                    <div
+                      key={idx}
+                      className="space-y-2 rounded-lg border border-white/10 bg-[#080607]/85 p-3"
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#ffb020]">
+                        <span>Player {idx + 1}</span>
+                        <select
+                          value={player.role}
+                          onChange={(e) =>
+                            setManualTeam((prev) => ({
+                              ...prev,
+                              players: prev.players.map((pl, pIdx) =>
+                                pIdx === idx ? { ...pl, role: e.target.value } : pl
+                              ),
+                            }))
+                          }
+                          className="rounded border border-white/15 bg-[#120a0c] px-1.5 py-0.5 text-[10px] text-white"
+                        >
+                          {['IGL', 'Rusher', 'Sniper', 'Support', 'Flex'].map((r) => (
+                            <option key={r} value={r}>
+                              {r}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <input
+                        value={player.ign}
+                        onChange={(e) =>
+                          setManualTeam((prev) => ({
+                            ...prev,
+                            players: prev.players.map((pl, pIdx) =>
+                              pIdx === idx ? { ...pl, ign: e.target.value } : pl
+                            ),
+                          }))
+                        }
+                        placeholder={`Player ${idx + 1} IGN`}
+                        className="h-8 w-full rounded border border-white/15 bg-[#0e080a] px-2.5 text-xs text-white"
+                      />
+                      <input
+                        value={player.ffUid}
+                        onChange={(e) =>
+                          setManualTeam((prev) => ({
+                            ...prev,
+                            players: prev.players.map((pl, pIdx) =>
+                              pIdx === idx ? { ...pl, ffUid: e.target.value } : pl
+                            ),
+                          }))
+                        }
+                        placeholder="Free Fire UID"
+                        className="h-8 w-full rounded border border-white/15 bg-[#0e080a] px-2.5 font-numeric text-xs text-white"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-white/10 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowManualEntry(false)}
+                  className="sp-btn-secondary !rounded-lg !px-4 !py-2 !text-[11px]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={busyAction}
+                  className="sp-clay-pill inline-flex cursor-pointer items-center gap-1.5 px-5 py-2 text-[11px] font-bold uppercase tracking-wider disabled:opacity-45"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Save Team Card
+                </button>
+              </div>
+            </form>
+          )}
+
           {showImporter && (
             <AdminExcelExtractor
               fixedEventId={event.id}
@@ -586,8 +934,8 @@ export default function DominationSeriesAdminPage() {
               <Lock className="mx-auto h-6 w-6 text-[#ffb020]" />
               <p className="mt-2 text-sm font-semibold text-white">No team cards found</p>
               <p className="mt-1 text-xs text-[var(--sp-muted)]">
-                Upload a Google Form Excel sheet above to create private Team Cards. Live users cannot
-                see Draft teams until published.
+                Upload a Google Form Excel sheet or use Manual Entry above to create private Team
+                Cards. Live users cannot see Draft teams until published.
               </p>
             </div>
           ) : (
@@ -628,7 +976,7 @@ export default function DominationSeriesAdminPage() {
               {(
                 [
                   { id: 'overall', label: 'Overall' },
-                  { id: 'day1', label: 'Friday Qualifiers' },
+                  { id: 'day1', label: 'Saturday Qualifiers' },
                   { id: 'day2', label: 'Sunday Finale' },
                 ] as const
               ).map((s) => (
@@ -669,6 +1017,29 @@ export default function DominationSeriesAdminPage() {
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${busyAction ? 'animate-spin' : ''}`} />
                 Recompute
+              </button>
+
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={toggleLeaderboardPublish}
+                className={
+                  event?.leaderboardPublished
+                    ? 'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-emerald-300 transition-colors hover:bg-emerald-500/25 disabled:opacity-40'
+                    : 'sp-clay-pill inline-flex cursor-pointer items-center gap-1.5 px-4 py-2 text-[11px] font-bold uppercase tracking-wider disabled:opacity-40'
+                }
+              >
+                {event?.leaderboardPublished ? (
+                  <>
+                    <Eye className="h-3.5 w-3.5" />
+                    Leaderboard Live · Lock Public
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-3.5 w-3.5" />
+                    Publish Leaderboard Publicly
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -887,7 +1258,7 @@ export default function DominationSeriesAdminPage() {
                   required
                   value={pollQuestion}
                   onChange={(e) => setPollQuestion(e.target.value)}
-                  placeholder="Who dominates Friday Qualifiers?"
+                  placeholder="Who dominates Saturday Qualifiers?"
                   className="mt-1 h-9 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-xs text-white"
                 />
               </div>

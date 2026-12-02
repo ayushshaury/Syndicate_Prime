@@ -1,6 +1,6 @@
 'use client';
 
-import React, { forwardRef, useEffect, useState } from 'react';
+import React, { forwardRef, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { ArrowDown } from 'lucide-react';
 import { DOMINATION_QUALIFIERS_ISO } from '@/lib/dominationSeries';
@@ -25,6 +25,8 @@ function getTimeLeft(targetIso: string): TimeLeft {
 
 function CompactHudCountdown({ targetIso }: { targetIso: string }) {
   const [timeLeft, setTimeLeft] = useState<TimeLeft | null>(null);
+  const rawId = useId().replace(/:/g, '');
+  const slashId = `spHudSlash-${rawId}`;
 
   useEffect(() => {
     setTimeLeft(getTimeLeft(targetIso));
@@ -43,54 +45,100 @@ function CompactHudCountdown({ targetIso }: { targetIso: string }) {
 
   return (
     <div className="col-span-2 sm:col-span-1">
-      <p
-        className="text-[10px] font-bold uppercase tracking-[0.26em] text-white/70"
-        style={{ fontFamily: 'var(--font-body)' }}
-      >
-        QUALIFIERS KICKOFF
-      </p>
+      <div className="relative inline-block overflow-visible">
+        {/* Deep Crimson Horror Aura Behind Digits */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-x-3 top-3 h-12 rounded-full bg-[#7a0010]/25 blur-xl"
+        />
 
-      <div className="mt-1.5 inline-flex items-center">
-        {units.map((u, idx) => (
-          <React.Fragment key={u.label}>
-            <div className="flex min-w-[40px] flex-col items-center px-1.5 first:pl-0">
-              <span
-                className={`text-2xl font-extrabold leading-none tabular-nums md:text-[26px] ${
-                  u.live
-                    ? 'text-[var(--sp-red)] drop-shadow-[0_0_12px_rgba(255,40,70,0.75)]'
-                    : 'text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.18)]'
-                }`}
-                style={{ fontFamily: 'var(--font-heading)' }}
-              >
-                {String(u.value).padStart(2, '0')}
-              </span>
-              <span
-                className={`mt-1 text-[9px] font-bold uppercase tracking-[0.2em] ${
-                  u.live ? 'text-[#ffb020]' : 'text-[var(--sp-muted)]'
-                }`}
-                style={{ fontFamily: 'var(--font-body)' }}
-              >
-                {u.label}
-              </span>
-            </div>
-            {idx < units.length - 1 && (
-              <span
-                aria-hidden="true"
-                className="mx-1 h-7 w-px bg-gradient-to-b from-transparent via-white/15 to-transparent"
-              />
-            )}
-          </React.Fragment>
-        ))}
+        <p
+          className="relative z-10 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.24em] text-[#dfd1cf]"
+          style={{ fontFamily: 'var(--font-stratum)' }}
+        >
+          <span
+            aria-hidden="true"
+            className="inline-block h-1.5 w-1.5 rounded-full bg-[#e0102c] shadow-[0_0_8px_rgba(255,40,70,0.9)]"
+          />
+          QUALIFIERS KICKOFF
+        </p>
+
+        {/* Fractured Stratum 2 Countdown Numerals + Viscous Blood Spill SVG */}
+        <div className="relative mt-2 inline-flex items-center overflow-visible">
+          {units.map((u, idx) => (
+            <React.Fragment key={u.label}>
+              <div className="relative z-10 flex min-w-[44px] flex-col items-center px-1 first:pl-0 last:pr-0">
+                <span
+                  className={`relative bg-clip-text text-[28px] font-bold leading-none tracking-[0.04em] text-transparent tabular-nums md:text-[32px] ${
+                    u.live
+                      ? 'bg-gradient-to-b from-[#ff2a48] via-[#b8071e] to-[#5e000c] drop-shadow-[0_3px_14px_rgba(190,0,28,0.65)]'
+                      : 'bg-gradient-to-b from-[#f7efea] via-[#d7c7c2] to-[#7c6664] drop-shadow-[0_4px_12px_rgba(0,0,0,0.98)]'
+                  }`}
+                  style={{ fontFamily: 'var(--font-stratum)' }}
+                >
+                  {String(u.value).padStart(2, '0')}
+                </span>
+                <span
+                  className={`relative z-20 mt-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
+                    u.live ? 'text-[#ffb020]' : 'text-[#9c8c8e]'
+                  }`}
+                  style={{ fontFamily: 'var(--font-stratum)' }}
+                >
+                  {u.label}
+                </span>
+              </div>
+              {idx < units.length - 1 && (
+                <span
+                  aria-hidden="true"
+                  className="relative z-10 mx-2 h-8 w-px bg-gradient-to-b from-transparent via-[#a8081e]/45 to-transparent"
+                />
+              )}
+            </React.Fragment>
+          ))}
+
+          {/* Diagonal Blood-Stained Fracture Slash Across Numerals */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 260 36"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute -inset-x-1 top-0 z-20 h-9 w-[calc(100%+8px)] overflow-visible"
+          >
+            <defs>
+              <linearGradient id={slashId} x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#9e0418" stopOpacity="0.25" />
+                <stop offset="35%" stopColor="#ff1e3c" stopOpacity="0.95" />
+                <stop offset="72%" stopColor="#9e0418" stopOpacity="0.9" />
+                <stop offset="100%" stopColor="#5c000b" stopOpacity="0.35" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M4 22 L62 17 L88 20 L146 13 L188 16 L256 9"
+              fill="none"
+              stroke="#070102"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              opacity="0.72"
+            />
+            <path
+              d="M4 22 L62 17 L88 20 L146 13 L188 16 L256 9"
+              fill="none"
+              stroke={`url(#${slashId})`}
+              strokeWidth="1.05"
+              strokeLinecap="round"
+            />
+          </svg>
+        </div>
+
+        {/* Blood-Stained Fracture Bar */}
+        <div
+          aria-hidden="true"
+          className="relative z-10 mt-3 h-[1.5px] w-full bg-gradient-to-r from-[#ff2846]/90 via-[#8a0314]/70 to-transparent shadow-[0_0_10px_rgba(255,40,70,0.45)]"
+        />
+
+        <p className="relative z-10 mt-1.5 text-[11px] leading-snug text-[var(--sp-muted)]">
+          Saturday Qualifiers &middot; Dec 5
+        </p>
       </div>
-
-      <div
-        aria-hidden="true"
-        className="mt-1.5 h-px w-full max-w-[190px] bg-gradient-to-r from-[var(--sp-red)]/65 via-[#ffb020]/35 to-transparent"
-      />
-
-      <p className="mt-1 text-[11px] leading-snug text-[var(--sp-muted)]">
-        Friday Qualifiers &middot; Dec 4
-      </p>
     </div>
   );
 }

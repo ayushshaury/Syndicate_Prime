@@ -36,13 +36,13 @@ export const DOMINATION_DEFAULTS = {
   slug: DOMINATION_SERIES_SLUG,
   title: 'Domination Series: Extreme Rules Edition',
   subtitle:
-    'Friday Qualifiers (Dec 4) · Sunday Grand Finale (Dec 6) · Full 4-Player Squads · 2 Pts/Kill Extreme Rules',
+    'Saturday Qualifiers (Dec 5) · Sunday Grand Finale (Dec 6) · Full 4-Player Squads · 2 Pts/Kill Extreme Rules',
   status: 'registration_open',
   mode: 'squad',
   squadSize: 4,
   subsAllowed: 0,
   slots: 48,
-  startsAt: new Date('2026-12-04T19:00:00+05:30'),
+  startsAt: new Date('2026-12-05T19:00:00+05:30'),
   endsAt: new Date('2026-12-06T22:30:00+05:30'),
   prizePool: 'Free Entry · Extreme Rules Cup',
   maps: ['Bermuda', 'Purgatory'],
@@ -77,6 +77,17 @@ export async function ensureDominationSeriesEvent() {
     event.maxTeamsPerPool = 12;
     dirty = true;
   }
+  if (
+    !event.startsAt ||
+    new Date(event.startsAt).getTime() === new Date('2026-12-04T19:00:00+05:30').getTime()
+  ) {
+    event.startsAt = DOMINATION_DEFAULTS.startsAt;
+    dirty = true;
+  }
+  if (typeof event.subtitle === 'string' && event.subtitle.includes('Friday Qualifiers (Dec 4)')) {
+    event.subtitle = DOMINATION_DEFAULTS.subtitle;
+    dirty = true;
+  }
   const currentFirstPlace =
     event.scoringConfig?.placementPoints instanceof Map
       ? event.scoringConfig.placementPoints.get('1')
@@ -102,6 +113,7 @@ export function serializeEvent(eventDoc) {
     id: raw._id.toString(),
     teamsPublished: Boolean(raw.teamsPublished),
     poolsPublished: Boolean(raw.poolsPublished),
+    leaderboardPublished: Boolean(raw.leaderboardPublished),
     maxTeamsPerPool: raw.maxTeamsPerPool || 12,
     registrationUrl: raw.registrationUrl || '',
     scoringConfig: {
