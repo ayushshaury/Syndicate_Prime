@@ -5,8 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Calendar, Clock, Flame, ShieldAlert, Sparkles, Trophy, Users } from 'lucide-react';
-import { LeaderboardTable } from '@/components/LeaderboardTable';
-import { TopThreePodium } from '@/components/TopThreePodium';
+import { LockedLeaderboardView } from '@/components/LockedLeaderboardView';
 import { PollCard } from '@/components/PollCard';
 import { apiFetch } from '@/lib/api';
 import {
@@ -15,7 +14,7 @@ import {
   DOMINATION_SERIES_EVENT,
   DOMINATION_SERIES_SLUG,
 } from '@/lib/dominationSeries';
-import { LeaderboardRow, Poll, Team, TournamentEvent } from '@/lib/types';
+import { Poll, Team, TournamentEvent } from '@/lib/types';
 import { Scroll3DGrid, Scroll3DReveal, Tilt3DCard } from '@/components/Scroll3D';
 
 const MOCK_EVENT_SLUGS = new Set([
@@ -27,7 +26,6 @@ const MOCK_EVENT_SLUGS = new Set([
 export function HomeLiveContent() {
   const router = useRouter();
   const [featuredEvent, setFeaturedEvent] = useState<TournamentEvent>(DOMINATION_SERIES_EVENT);
-  const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [poll, setPoll] = useState<Poll | null>(null);
   const [liveEventTitle, setLiveEventTitle] = useState('');
@@ -66,7 +64,6 @@ export function HomeLiveContent() {
       }),
       apiFetch<{
         event: { title: string; slug?: string } | null;
-        rows: LeaderboardRow[];
         dbConnected: boolean;
       }>('/leaderboard?scope=overall').then((res) => {
         if (
@@ -76,7 +73,6 @@ export function HomeLiveContent() {
           !MOCK_EVENT_SLUGS.has(res.event.slug || '')
         ) {
           setLiveEventTitle(res.event.title);
-          setLeaderboard((res.rows || []).slice(0, 5));
         }
       }),
       apiFetch<{ teams: Team[]; dbConnected: boolean }>('/teams').then((res) => {
@@ -361,21 +357,9 @@ export function HomeLiveContent() {
             </div>
           </Scroll3DReveal>
 
-          {leaderboard.length === 0 ? (
-            <div className="sp-hud-glass mt-10 p-8 text-center text-sm text-[var(--sp-muted)]">
-              {loading ? 'Loading live standings...' : 'No standings published yet.'}
-            </div>
-          ) : (
-            <>
-              <Scroll3DReveal delay={0.08} rotateX={14} className="mt-10">
-                <TopThreePodium rows={leaderboard} />
-              </Scroll3DReveal>
-
-              <Scroll3DReveal delay={0.14} rotateX={10} className="mt-6">
-                <LeaderboardTable rows={leaderboard} compact />
-              </Scroll3DReveal>
-            </>
-          )}
+          <Scroll3DReveal delay={0.08} className="mt-10">
+            <LockedLeaderboardView compact />
+          </Scroll3DReveal>
         </div>
       </section>
 

@@ -2,23 +2,10 @@
 
 import React, { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { LeaderboardTable } from '@/components/LeaderboardTable';
-import { TopThreePodium } from '@/components/TopThreePodium';
+import { LockedLeaderboardView } from '@/components/LockedLeaderboardView';
 import { PageShell } from '@/components/PageShell';
 import { Scroll3DReveal } from '@/components/Scroll3D';
 import { apiFetch } from '@/lib/api';
-import { LeaderboardRow } from '@/lib/types';
-
-interface TopPlayer {
-  playerId: string;
-  ign: string;
-  teamName: string;
-  teamTag: string;
-  teamSlug: string;
-  kills: number;
-  damage: number;
-  matchesPlayed: number;
-}
 
 interface LeaderboardEventOption {
   id: string;
@@ -28,14 +15,11 @@ interface LeaderboardEventOption {
 }
 
 export default function LeaderboardPage() {
-  const [rows, setRows] = useState<LeaderboardRow[]>([]);
-  const [topPlayers, setTopPlayers] = useState<TopPlayer[]>([]);
   const [eventsList, setEventsList] = useState<LeaderboardEventOption[]>([]);
   const [eventSlug, setEventSlug] = useState('');
   const [eventTitle, setEventTitle] = useState('');
   const [scope, setScope] = useState('overall');
   const [refreshing, setRefreshing] = useState(false);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -53,8 +37,6 @@ export default function LeaderboardPage() {
       const res = await apiFetch<{
         event: { title: string; slug: string } | null;
         events?: LeaderboardEventOption[];
-        rows: LeaderboardRow[];
-        topPlayers?: TopPlayer[];
         dbConnected: boolean;
       }>(`/leaderboard?${qs.toString()}`);
       if (res.dbConnected) {
@@ -64,19 +46,14 @@ export default function LeaderboardPage() {
           if (!selectedEvent && res.event.slug) {
             setEventSlug(res.event.slug);
           }
-          setRows(res.rows || []);
-          setTopPlayers(res.topPlayers || []);
         } else {
           setEventTitle('');
-          setRows([]);
-          setTopPlayers([]);
         }
       }
     } catch {
       // keep current state on transient refresh error
     } finally {
       setRefreshing(false);
-      setLoading(false);
     }
   };
 
@@ -140,48 +117,9 @@ export default function LeaderboardPage() {
           </div>
         </Scroll3DReveal>
 
-        {rows.length === 0 ? (
-          <div className="sp-hud-glass mt-10 p-10 text-center text-sm text-[var(--sp-muted)]">
-            {loading ? 'Loading live standings...' : 'No leaderboard standings published yet.'}
-          </div>
-        ) : (
-          <>
-            <Scroll3DReveal delay={0.08} className="mt-8">
-              <TopThreePodium rows={rows} />
-            </Scroll3DReveal>
-
-            <Scroll3DReveal delay={0.14} className="mt-8">
-              <LeaderboardTable rows={rows} searchable />
-            </Scroll3DReveal>
-          </>
-        )}
-
-        {topPlayers.length > 0 && (
-          <Scroll3DReveal delay={0.18} className="mt-12">
-            <h2 className="font-heading text-2xl text-white">
-              TOP <span className="text-[var(--sp-red)]">FRAGGERS</span>
-            </h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              {topPlayers.slice(0, 5).map((p, idx) => (
-                <div key={p.playerId} className="sp-card sp-bracket-tl p-4">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-numeric font-bold text-[#ffb020]">
-                      #{idx + 1}
-                    </span>
-                    <span className="font-numeric text-[var(--sp-muted)]">
-                      [{p.teamTag}]
-                    </span>
-                  </div>
-                  <p className="mt-2 truncate font-bold text-white">{p.ign}</p>
-                  <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2 font-numeric text-xs">
-                    <span className="font-bold text-[var(--sp-red)]">{p.kills} Kills</span>
-                    <span className="text-[var(--sp-muted)]">{p.damage} DMG</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Scroll3DReveal>
-        )}
+        <Scroll3DReveal delay={0.08} className="mt-8">
+          <LockedLeaderboardView />
+        </Scroll3DReveal>
       </div>
     </PageShell>
   );
