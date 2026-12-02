@@ -7,8 +7,14 @@ import { DominationSeriesBanner } from '@/components/DominationSeriesBanner';
 import { PageShell } from '@/components/PageShell';
 import { Scroll3DGrid, Scroll3DReveal, Tilt3DCard } from '@/components/Scroll3D';
 import { apiFetch } from '@/lib/api';
-import { SAMPLE_EVENTS } from '@/lib/sampleData';
+import { DOMINATION_SERIES_SLUG } from '@/lib/dominationSeries';
 import { TournamentEvent } from '@/lib/types';
+
+const MOCK_EVENT_SLUGS = new Set([
+  'crimson-clash-invitational',
+  'syndicate-prime-showdown-s1',
+  'nightfall-scrim-series-04',
+]);
 
 const TABS = [
   { id: 'all', label: 'All Events' },
@@ -18,18 +24,23 @@ const TABS = [
 ];
 
 export default function EventsPage() {
-  const [events, setEvents] = useState<TournamentEvent[]>(SAMPLE_EVENTS);
+  const [events, setEvents] = useState<TournamentEvent[]>([]);
+  const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('all');
   const [search, setSearch] = useState('');
 
   useEffect(() => {
     apiFetch<{ events: TournamentEvent[]; dbConnected: boolean }>('/events')
       .then((res) => {
-        if (res.dbConnected && res.events.length > 0) {
-          setEvents(res.events);
+        if (res.dbConnected) {
+          const cleanEvents = (res.events || []).filter(
+            (ev) => !MOCK_EVENT_SLUGS.has(ev.slug) && ev.slug !== DOMINATION_SERIES_SLUG
+          );
+          setEvents(cleanEvents);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   const filtered = events.filter((ev) => {
@@ -88,7 +99,11 @@ export default function EventsPage() {
 
         {filtered.length === 0 ? (
           <div className="sp-hud-glass mt-10 p-10 text-center text-sm text-[var(--sp-muted)]">
-            No events match your current filter.
+            {loading
+              ? 'Loading events...'
+              : events.length === 0
+                ? 'No additional events published yet.'
+                : 'No events match your current filter.'}
           </div>
         ) : (
           <Scroll3DGrid className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">

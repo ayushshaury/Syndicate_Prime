@@ -66,25 +66,22 @@ function BannerKickoffCountdown({ targetDate }: { targetDate: string }) {
         {tiles.map((tile, idx) => (
           <React.Fragment key={tile.label}>
             <div
-              className={`flex min-w-[54px] flex-col items-center rounded border px-2.5 py-2 sm:min-w-[62px] ${
-                tile.live
+              className={`flex min-w-[54px] flex-col items-center rounded border px-2.5 py-2 sm:min-w-[62px] ${tile.live
                   ? 'border-[var(--sp-red)]/60 bg-[#1a090d]/95 shadow-[0_0_16px_rgba(255,40,70,0.22)]'
                   : 'border-white/15 bg-[#080607]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-              }`}
+                }`}
             >
               <span
-                className={`font-numeric text-xl font-extrabold leading-none tabular-nums sm:text-2xl ${
-                  tile.live
+                className={`font-numeric text-xl font-extrabold leading-none tabular-nums sm:text-2xl ${tile.live
                     ? 'text-[var(--sp-red)] drop-shadow-[0_0_10px_rgba(255,40,70,0.75)]'
                     : 'text-white'
-                }`}
+                  }`}
               >
                 {String(tile.value).padStart(2, '0')}
               </span>
               <span
-                className={`mt-1 text-[9px] font-bold uppercase tracking-[0.2em] ${
-                  tile.live ? 'text-[#ffb020]' : 'text-[var(--sp-muted)]'
-                }`}
+                className={`mt-1 text-[9px] font-bold uppercase tracking-[0.2em] ${tile.live ? 'text-[#ffb020]' : 'text-[var(--sp-muted)]'
+                  }`}
               >
                 {tile.label}
               </span>

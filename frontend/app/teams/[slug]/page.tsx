@@ -5,25 +5,37 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Shield } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
-import { SAMPLE_TEAMS } from '@/lib/sampleData';
 import { Team } from '@/lib/types';
 import { PageShell } from '@/components/PageShell';
 import { Scroll3DGrid, Scroll3DReveal, Tilt3DCard } from '@/components/Scroll3D';
 
 export default function TeamProfilePage() {
   const params = useParams<{ slug: string }>();
-  const [team, setTeam] = useState<Team | null>(
-    SAMPLE_TEAMS.find((t) => t.slug === params?.slug) || null
-  );
+  const [team, setTeam] = useState<Team | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!params?.slug) return;
+    if (!params?.slug) {
+      setLoading(false);
+      return;
+    }
     apiFetch<{ team: Team }>(`/teams/${params.slug}`)
       .then((res) => {
         if (res.team) setTeam(res.team);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, [params?.slug]);
+
+  if (loading) {
+    return (
+      <PageShell>
+        <div className="sp-container py-20 text-center text-sm text-[var(--sp-muted)]">
+          Loading team...
+        </div>
+      </PageShell>
+    );
+  }
 
   if (!team) {
     return (

@@ -7,7 +7,6 @@ import { TopThreePodium } from '@/components/TopThreePodium';
 import { PageShell } from '@/components/PageShell';
 import { Scroll3DReveal } from '@/components/Scroll3D';
 import { apiFetch } from '@/lib/api';
-import { SAMPLE_LEADERBOARD } from '@/lib/sampleData';
 import { LeaderboardRow } from '@/lib/types';
 
 interface TopPlayer {
@@ -29,13 +28,14 @@ interface LeaderboardEventOption {
 }
 
 export default function LeaderboardPage() {
-  const [rows, setRows] = useState<LeaderboardRow[]>(SAMPLE_LEADERBOARD);
+  const [rows, setRows] = useState<LeaderboardRow[]>([]);
   const [topPlayers, setTopPlayers] = useState<TopPlayer[]>([]);
   const [eventsList, setEventsList] = useState<LeaderboardEventOption[]>([]);
   const [eventSlug, setEventSlug] = useState('');
-  const [eventTitle, setEventTitle] = useState('Crimson Clash Invitational');
+  const [eventTitle, setEventTitle] = useState('');
   const [scope, setScope] = useState('overall');
   const [refreshing, setRefreshing] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -64,14 +64,19 @@ export default function LeaderboardPage() {
           if (!selectedEvent && res.event.slug) {
             setEventSlug(res.event.slug);
           }
-          setRows(res.rows);
+          setRows(res.rows || []);
           setTopPlayers(res.topPlayers || []);
+        } else {
+          setEventTitle('');
+          setRows([]);
+          setTopPlayers([]);
         }
       }
     } catch {
-      // keep sample preview
+      // keep current state on transient refresh error
     } finally {
       setRefreshing(false);
+      setLoading(false);
     }
   };
 
@@ -135,13 +140,21 @@ export default function LeaderboardPage() {
           </div>
         </Scroll3DReveal>
 
-        <Scroll3DReveal delay={0.08} className="mt-8">
-          <TopThreePodium rows={rows} />
-        </Scroll3DReveal>
+        {rows.length === 0 ? (
+          <div className="sp-hud-glass mt-10 p-10 text-center text-sm text-[var(--sp-muted)]">
+            {loading ? 'Loading live standings...' : 'No leaderboard standings published yet.'}
+          </div>
+        ) : (
+          <>
+            <Scroll3DReveal delay={0.08} className="mt-8">
+              <TopThreePodium rows={rows} />
+            </Scroll3DReveal>
 
-        <Scroll3DReveal delay={0.14} className="mt-8">
-          <LeaderboardTable rows={rows} searchable />
-        </Scroll3DReveal>
+            <Scroll3DReveal delay={0.14} className="mt-8">
+              <LeaderboardTable rows={rows} searchable />
+            </Scroll3DReveal>
+          </>
+        )}
 
         {topPlayers.length > 0 && (
           <Scroll3DReveal delay={0.18} className="mt-12">

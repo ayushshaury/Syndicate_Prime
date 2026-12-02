@@ -4,25 +4,24 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Crown, Lock, Search } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
-import { SAMPLE_TEAMS } from '@/lib/sampleData';
 import { Team } from '@/lib/types';
 import { PageShell } from '@/components/PageShell';
 import { Scroll3DGrid, Scroll3DReveal, Tilt3DCard } from '@/components/Scroll3D';
 
 export default function TeamsPage() {
-  const [teams, setTeams] = useState<Team[]>(SAMPLE_TEAMS);
-  const [dbConnected, setDbConnected] = useState(false);
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
 
   useEffect(() => {
     apiFetch<{ teams: Team[]; dbConnected: boolean }>('/teams')
       .then((res) => {
         if (res.dbConnected) {
-          setDbConnected(true);
           setTeams(res.teams || []);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   const filtered = teams.filter(
@@ -57,7 +56,11 @@ export default function TeamsPage() {
           </div>
         </Scroll3DReveal>
 
-        {dbConnected && filtered.length === 0 ? (
+        {loading ? (
+          <div className="sp-hud-glass mt-10 p-10 text-center text-sm text-[var(--sp-muted)]">
+            Loading approved teams...
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="sp-hud-glass mt-10 p-10 text-center">
             <Lock className="mx-auto h-7 w-7 text-[#ffb020]" />
             <h2 className="font-heading mt-3 text-2xl text-white">

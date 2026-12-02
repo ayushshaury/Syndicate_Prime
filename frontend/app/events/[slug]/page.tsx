@@ -6,7 +6,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, Calendar, MapPin, Trophy, Users } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
-import { SAMPLE_EVENTS } from '@/lib/sampleData';
 import { TournamentEvent } from '@/lib/types';
 import { StatusBadge } from '@/components/StatusBadge';
 import { PageShell } from '@/components/PageShell';
@@ -14,25 +13,40 @@ import { PageShell } from '@/components/PageShell';
 export default function EventDetailPage() {
   const params = useParams<{ slug: string }>();
   const slug = params?.slug;
-  const [event, setEvent] = useState<TournamentEvent | null>(
-    SAMPLE_EVENTS.find((e) => e.slug === slug) || SAMPLE_EVENTS[0]
-  );
+  const [event, setEvent] = useState<TournamentEvent | null>(null);
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'rules' | 'teams'>('overview');
 
   useEffect(() => {
-    if (!slug) return;
+    if (!slug) {
+      setLoading(false);
+      return;
+    }
     apiFetch<{ event: TournamentEvent }>(`/events/${slug}`)
       .then((res) => {
         if (res.event) setEvent(res.event);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, [slug]);
+
+  if (loading) {
+    return (
+      <PageShell>
+        <div className="sp-container py-20 text-center text-sm text-[var(--sp-muted)]">
+          Loading event...
+        </div>
+      </PageShell>
+    );
+  }
 
   if (!event) {
     return (
-      <div className="sp-container py-20 text-center text-[var(--sp-muted)]">
-        Event not found.
-      </div>
+      <PageShell>
+        <div className="sp-container py-20 text-center text-[var(--sp-muted)]">
+          Event not found.
+        </div>
+      </PageShell>
     );
   }
 

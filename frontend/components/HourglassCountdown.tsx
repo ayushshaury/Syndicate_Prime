@@ -1,9 +1,8 @@
 'use client';
 
-import React, { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Component, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Volume2, VolumeX } from 'lucide-react';
 import { LiveCountdown } from './LiveCountdown';
 
 export const HOURGLASS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -349,232 +348,6 @@ function createStreamShaderMaterial(accent: THREE.Color): THREE.ShaderMaterial {
   });
 }
 
-class SandAudioController {
-  private ctx: AudioContext | null = null;
-  private trickleGain: GainNode | null = null;
-  private detailGain: GainNode | null = null;
-  private sloshGain: GainNode | null = null;
-  private masterGain: GainNode | null = null;
-  private sources: AudioBufferSourceNode[] = [];
-  private disposed = false;
-  private unlocked = false;
-
-  private ensureGraph(): boolean {
-    if (this.disposed || typeof window === 'undefined') return false;
-    if (this.ctx) return true;
-
-    const AudioCtx =
-      window.AudioContext ||
-      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return false;
-
-    const ctx = new AudioCtx();
-    const durationSec = 3.0;
-    const frameCount = Math.floor(ctx.sampleRate * durationSec);
-    const buffer = ctx.createBuffer(2, frameCount, ctx.sampleRate);
-
-    // Build stereo granular noise: discrete decaying silica clicks + subtle airy bed
-    const ch0 = buffer.getChannelData(0);
-    const ch1 = buffer.getChannelData(1);
-    const decaySamples = Math.max(24, Math.floor(ctx.sampleRate * 0.0028));
-
-    let envL = 0;
-    let envR = 0;
-    let prevAirL = 0;
-    let prevAirR = 0;
-
-    for (let i = 0; i < frameCount; i++) {
-      // Soft high-passed air bed
-      const wL = Math.random() * 2 - 1;
-      const wR = Math.random() * 2 - 1;
-      const airL = wL - prevAirL * 0.72;
-      const airR = wR - prevAirR * 0.72;
-      prevAirL = wL;
-      prevAirR = wR;
-
-      // Stochastic silica micro-grains (slight L/R skew so grains sit naturally in stereo field)
-      if (Math.random() < 0.014) {
-        const amp = 0.22 + Math.random() * 0.65;
-        const skew = 0.65 + Math.random() * 0.35;
-        if (Math.random() < 0.5) {
-          envL = Math.max(envL, amp * skew);
-          envR = Math.max(envR, amp * 0.45);
-        } else {
-          envR = Math.max(envR, amp * skew);
-          envL = Math.max(envL, amp * 0.45);
-        }
-      }
-
-      const grainL = (Math.random() * 2 - 1) * envL;
-      const grainR = (Math.random() * 2 - 1) * envR;
-      envL *= Math.exp(-3.2 / decaySamples);
-      envR *= Math.exp(-3.2 / decaySamples);
-
-      ch0[i] = Math.max(-0.95, Math.min(0.95, airL * 0.09 + grainL * 0.85));
-      ch1[i] = Math.max(-0.95, Math.min(0.95, airR * 0.09 + grainR * 0.85));
-    }
-
-    const master = ctx.createGain();
-    master.gain.value = 0;
-
-    // Gentle thin-glass bulb warmth & harshness tame
-    const glassResonance = ctx.createBiquadFilter();
-    glassResonance.type = 'peaking';
-    glassResonance.frequency.value = 2400;
-    glassResonance.Q.value = 1.5;
-    glassResonance.gain.value = 2.5;
-
-    const airCutoff = ctx.createBiquadFilter();
-    airCutoff.type = 'lowpass';
-    airCutoff.frequency.value = 8400;
-    airCutoff.Q.value = 0.7;
-
-    master.connect(glassResonance);
-    glassResonance.connect(airCutoff);
-    airCutoff.connect(ctx.destination);
-
-    // Layer 1: Primary gentle falling sand trickle
-    const trickleSrc = ctx.createBufferSource();
-    trickleSrc.buffer = buffer;
-    trickleSrc.loop = true;
-    trickleSrc.playbackRate.value = 1.0;
-
-    const trickleHP = ctx.createBiquadFilter();
-    trickleHP.type = 'highpass';
-    trickleHP.frequency.value = 1800;
-
-    const trickleBP = ctx.createBiquadFilter();
-    trickleBP.type = 'bandpass';
-    trickleBP.frequency.value = 4100;
-    trickleBP.Q.value = 0.85;
-
-    const trickleGain = ctx.createGain();
-    trickleGain.gain.value = 0;
-
-    trickleSrc.connect(trickleHP);
-    trickleHP.connect(trickleBP);
-    trickleBP.connect(trickleGain);
-    trickleGain.connect(master);
-
-    // Layer 2: Incommensurate-rate upper sparkle grains (prevents any loop periodicity)
-    const detailSrc = ctx.createBufferSource();
-    detailSrc.buffer = buffer;
-    detailSrc.loop = true;
-    detailSrc.playbackRate.value = 0.79;
-
-    const detailBP = ctx.createBiquadFilter();
-    detailBP.type = 'bandpass';
-    detailBP.frequency.value = 5900;
-    detailBP.Q.value = 1.3;
-
-    const detailGain = ctx.createGain();
-    detailGain.gain.value = 0;
-
-    detailSrc.connect(detailBP);
-    detailBP.connect(detailGain);
-    detailGain.connect(master);
-
-    // Layer 3: Bulk sand slide along curved glass when tilted / rolled / flipped
-    const sloshSrc = ctx.createBufferSource();
-    sloshSrc.buffer = buffer;
-    sloshSrc.loop = true;
-    sloshSrc.playbackRate.value = 0.62;
-
-    const sloshBP = ctx.createBiquadFilter();
-    sloshBP.type = 'bandpass';
-    sloshBP.frequency.value = 1450;
-    sloshBP.Q.value = 1.05;
-
-    const sloshGain = ctx.createGain();
-    sloshGain.gain.value = 0;
-
-    sloshSrc.connect(sloshBP);
-    sloshBP.connect(sloshGain);
-    sloshGain.connect(master);
-
-    trickleSrc.start(0);
-    detailSrc.start(0, 0.9);
-    sloshSrc.start(0, 1.7);
-
-    this.ctx = ctx;
-    this.masterGain = master;
-    this.trickleGain = trickleGain;
-    this.detailGain = detailGain;
-    this.sloshGain = sloshGain;
-    this.sources = [trickleSrc, detailSrc, sloshSrc];
-    this.unlocked = ctx.state === 'running';
-    return true;
-  }
-
-  public async unlock(): Promise<void> {
-    if (this.disposed) return;
-    if (!this.ensureGraph() || !this.ctx) return;
-    if (this.ctx.state === 'suspended') {
-      try {
-        await this.ctx.resume();
-      } catch {
-        return;
-      }
-    }
-    this.unlocked = this.ctx.state === 'running';
-  }
-
-  public update(active: boolean, streamIntensity: number, sloshIntensity: number): void {
-    if (this.disposed || !this.ctx || !this.masterGain) return;
-    if (this.ctx.state !== 'running') {
-      this.unlocked = false;
-      return;
-    }
-    this.unlocked = true;
-    const now = this.ctx.currentTime;
-
-    if (!active) {
-      this.masterGain.gain.setTargetAtTime(0, now, 0.08);
-      return;
-    }
-
-    // Whisper-soft overall presence so real sand trickle feels ambient and tactile
-    const safeStream = Math.max(0, Math.min(1.5, streamIntensity));
-    const safeSlosh = Math.max(0, Math.min(1.0, sloshIntensity));
-
-    this.masterGain.gain.setTargetAtTime(1.0, now, 0.14);
-    this.trickleGain?.gain.setTargetAtTime(safeStream * 0.017, now, 0.1);
-    this.detailGain?.gain.setTargetAtTime(safeStream * 0.0085, now, 0.1);
-    this.sloshGain?.gain.setTargetAtTime(safeSlosh * 0.038, now, 0.055);
-  }
-
-  public isUnlocked(): boolean {
-    return this.unlocked;
-  }
-
-  public silence(): void {
-    if (this.disposed || !this.ctx || !this.masterGain) return;
-    this.masterGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
-  }
-
-  public dispose(): void {
-    if (this.disposed) return;
-    this.disposed = true;
-    for (const src of this.sources) {
-      try {
-        src.stop();
-        src.disconnect();
-      } catch {
-        // Ignore already-stopped nodes on unmount
-      }
-    }
-    this.sources = [];
-    if (this.ctx) {
-      this.ctx.close().catch(() => {});
-      this.ctx = null;
-    }
-    this.masterGain = null;
-    this.trickleGain = null;
-    this.detailGain = null;
-    this.sloshGain = null;
-  }
-}
-
 interface GrainParticle {
   x: number;
   y: number;
@@ -615,8 +388,6 @@ interface HourglassRigProps {
   reducedMotion: boolean;
   inView: boolean;
   interactionRef: React.MutableRefObject<InteractionState>;
-  sandAudioRef: React.MutableRefObject<SandAudioController | null>;
-  audioEnabledRef: React.MutableRefObject<boolean>;
   onCountdownEnd: () => void;
 }
 
@@ -625,8 +396,6 @@ function HourglassRig({
   reducedMotion,
   inView,
   interactionRef,
-  sandAudioRef,
-  audioEnabledRef,
   onCountdownEnd,
 }: HourglassRigProps) {
   const groupRef = useRef<THREE.Group>(null);
@@ -754,12 +523,6 @@ function HourglassRig({
   const hoverSmoothedRef = useRef(0);
   const sweepTimerRef = useRef(0);
   const puffCursorRef = useRef(0);
-  const prevAudioRef = useRef<{ rotX: number; rotZ: number; lastMs: number; sloshSmoothed: number }>({
-    rotX: 0.06,
-    rotZ: 0,
-    lastMs: 0,
-    sloshSmoothed: 0,
-  });
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -1054,33 +817,6 @@ function HourglassRig({
         puffMeshRef.current.instanceMatrix.needsUpdate = true;
       }
     }
-
-    // 8. Soft procedural sand sound telemetry (throttled ~18 Hz)
-    const audioState = prevAudioRef.current;
-    const rotDelta = Math.hypot(totalRotX - audioState.rotX, totalRotZ - audioState.rotZ);
-    audioState.rotX = totalRotX;
-    audioState.rotZ = totalRotZ;
-    const angularSpeed = dt > 0 ? rotDelta / dt : 0;
-    const instantSlosh =
-      angularSpeed > 0.14 ? Math.min(1, (angularSpeed - 0.14) * 0.32) : 0;
-    audioState.sloshSmoothed = THREE.MathUtils.lerp(
-      audioState.sloshSmoothed,
-      instantSlosh,
-      Math.min(1, dt * 8)
-    );
-
-    const nowPerf = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (nowPerf - audioState.lastMs >= 55) {
-      audioState.lastMs = nowPerf;
-      const streamLevel = streamActive
-        ? (lastMinute ? 1.32 : 0.92 + Math.sin(t * 2.2) * 0.08)
-        : 0;
-      sandAudioRef.current?.update(
-        audioEnabledRef.current && inView && !reducedMotion,
-        streamLevel,
-        audioState.sloshSmoothed
-      );
-    }
   });
 
   return (
@@ -1160,62 +896,6 @@ export function HourglassCountdown({
   const [inView, setInView] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
   const [isLive, setIsLive] = useState(() => new Date(targetDate).getTime() <= Date.now());
-  const [soundMuted, setSoundMuted] = useState(false);
-  const [audioUnlocked, setAudioUnlocked] = useState(false);
-
-  const sandAudioRef = useRef<SandAudioController | null>(null);
-  const audioEnabledRef = useRef(true);
-
-  useEffect(() => {
-    audioEnabledRef.current = !soundMuted && inView && tabVisible && !reducedMotion;
-    if (!audioEnabledRef.current) {
-      sandAudioRef.current?.silence();
-    }
-  }, [soundMuted, inView, tabVisible, reducedMotion]);
-
-  const unlockSandAudio = useCallback(() => {
-    if (reducedMotion || !webglReady) return;
-    if (!sandAudioRef.current) {
-      sandAudioRef.current = new SandAudioController();
-    }
-    void sandAudioRef.current.unlock().then(() => {
-      if (sandAudioRef.current?.isUnlocked()) {
-        setAudioUnlocked(true);
-      }
-    });
-  }, [reducedMotion, webglReady]);
-
-  useEffect(() => {
-    return () => {
-      sandAudioRef.current?.dispose();
-      sandAudioRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!webglReady || reducedMotion || soundMuted || audioUnlocked) return;
-    const onFirstGesture = () => {
-      unlockSandAudio();
-    };
-    window.addEventListener('pointerdown', onFirstGesture, { capture: true, once: true, passive: true });
-    window.addEventListener('keydown', onFirstGesture, { capture: true, once: true, passive: true });
-    return () => {
-      window.removeEventListener('pointerdown', onFirstGesture, { capture: true });
-      window.removeEventListener('keydown', onFirstGesture, { capture: true });
-    };
-  }, [webglReady, reducedMotion, soundMuted, audioUnlocked, unlockSandAudio]);
-
-  const handleToggleSound = (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    if (reducedMotion) return;
-    if (!audioUnlocked || soundMuted) {
-      setSoundMuted(false);
-      unlockSandAudio();
-      return;
-    }
-    setSoundMuted(true);
-    sandAudioRef.current?.silence();
-  };
 
   const dragOriginRef = useRef<{ x: number; y: number; moved: number; active: boolean }>({
     x: 0,
@@ -1278,9 +958,6 @@ export function HourglassCountdown({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (reducedMotion) return;
-    if (!soundMuted) {
-      unlockSandAudio();
-    }
     dragOriginRef.current = {
       x: e.clientX,
       y: e.clientY,
@@ -1368,8 +1045,6 @@ export function HourglassCountdown({
             reducedMotion={reducedMotion}
             inView={inView}
             interactionRef={interactionRef}
-            sandAudioRef={sandAudioRef}
-            audioEnabledRef={audioEnabledRef}
             onCountdownEnd={() => setIsLive(true)}
           />
         </Canvas>
@@ -1377,33 +1052,10 @@ export function HourglassCountdown({
     </CanvasErrorBoundary>
   );
 
-  const soundActive = !soundMuted && audioUnlocked && !reducedMotion;
-  const soundToggleButton = !reducedMotion ? (
-    <button
-      type="button"
-      data-interactive-hourglass="true"
-      onPointerDown={(e) => e.stopPropagation()}
-      onClick={handleToggleSound}
-      title={soundActive ? 'Mute hourglass sand sound' : 'Enable subtle sand sound'}
-      aria-label={soundActive ? 'Mute hourglass sand sound' : 'Enable subtle sand sound'}
-      aria-pressed={soundActive}
-      className={`inline-flex h-7 w-7 items-center justify-center rounded-full border backdrop-blur-sm transition-colors ${
-        soundActive
-          ? 'border-[var(--sp-red)]/55 bg-[#12090b]/75 text-white/85 hover:border-[var(--sp-red)]'
-          : 'border-white/15 bg-black/45 text-white/45 hover:border-white/40 hover:text-white/85'
-      }`}
-    >
-      {soundActive ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-    </button>
-  ) : null;
-
   if (standalone) {
     return (
       <div ref={containerRef} className="relative h-full w-full">
         {canvasNode}
-        {soundToggleButton && (
-          <div className="absolute right-2 top-2 z-20">{soundToggleButton}</div>
-        )}
         {isLive && (
           <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--sp-red)] bg-[var(--sp-red)]/15 px-3 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--sp-red)]">
             <span className="sp-live-dot" />

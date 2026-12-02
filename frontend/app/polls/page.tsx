@@ -5,20 +5,21 @@ import { PollCard } from '@/components/PollCard';
 import { PageShell } from '@/components/PageShell';
 import { Scroll3DGrid, Scroll3DReveal, Tilt3DCard } from '@/components/Scroll3D';
 import { apiFetch } from '@/lib/api';
-import { SAMPLE_POLLS } from '@/lib/sampleData';
 import { Poll } from '@/lib/types';
 
 export default function PollsPage() {
-  const [polls, setPolls] = useState<Poll[]>(SAMPLE_POLLS);
+  const [polls, setPolls] = useState<Poll[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     apiFetch<{ polls: Poll[]; dbConnected: boolean }>('/polls')
       .then((res) => {
-        if (res.dbConnected && res.polls.length > 0) {
-          setPolls(res.polls);
+        if (res.dbConnected) {
+          setPolls(res.polls || []);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -35,13 +36,19 @@ export default function PollsPage() {
           </p>
         </Scroll3DReveal>
 
-        <Scroll3DGrid className="mt-10 grid gap-6 md:grid-cols-2">
-          {polls.map((poll) => (
-            <Tilt3DCard key={poll.id}>
-              <PollCard poll={poll} />
-            </Tilt3DCard>
-          ))}
-        </Scroll3DGrid>
+        {polls.length === 0 ? (
+          <div className="sp-hud-glass mt-10 p-10 text-center text-sm text-[var(--sp-muted)]">
+            {loading ? 'Loading community polls...' : 'No active community polls right now.'}
+          </div>
+        ) : (
+          <Scroll3DGrid className="mt-10 grid gap-6 md:grid-cols-2">
+            {polls.map((poll) => (
+              <Tilt3DCard key={poll.id}>
+                <PollCard poll={poll} />
+              </Tilt3DCard>
+            ))}
+          </Scroll3DGrid>
+        )}
       </div>
     </PageShell>
   );
