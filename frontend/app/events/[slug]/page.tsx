@@ -7,6 +7,7 @@ import Image from 'next/image';
 import { ArrowRight, Calendar, MapPin, Trophy, Users } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { TournamentEvent } from '@/lib/types';
+import { DOMINATION_REGISTRATION_URL, DOMINATION_SERIES_SLUG } from '@/lib/dominationSeries';
 import { StatusBadge } from '@/components/StatusBadge';
 import { PageShell } from '@/components/PageShell';
 
@@ -90,17 +91,28 @@ export default function EventDetailPage() {
             </span>
             <span className="font-numeric inline-flex items-center gap-1.5 text-white">
               <Users className="h-4 w-4 text-[var(--sp-red)]" />
-              {event.approvedTeamsCount ?? 0}/{event.slots} Slots Filled
+              Slots Filling Fast
             </span>
           </div>
 
           <div className="mt-7 flex flex-wrap gap-3">
-            {event.status === 'registration_open' && (
-              <Link href={`/events/${event.slug}/register`} className="sp-btn-primary">
-                Register Your Squad
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            )}
+            {event.status === 'registration_open' &&
+              (event.slug === DOMINATION_SERIES_SLUG || event.registrationUrl ? (
+                <a
+                  href={event.registrationUrl || DOMINATION_REGISTRATION_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="sp-btn-primary"
+                >
+                  Register Now
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+              ) : (
+                <Link href={`/events/${event.slug}/register`} className="sp-btn-primary">
+                  Register Now
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              ))}
             <Link href="/leaderboard" className="sp-btn-secondary">
               View Standings
             </Link>
@@ -185,7 +197,7 @@ export default function EventDetailPage() {
           {activeTab === 'teams' && (
             <div className="sp-card p-6">
               <h2 className="font-display text-2xl text-white">
-                Approved Squads ({event.approvedTeamsCount ?? 0}/{event.slots})
+                Approved Squads
               </h2>
               {event.teams && event.teams.length > 0 ? (
                 <div className="mt-5 grid gap-3 sm:grid-cols-2 md:grid-cols-3">

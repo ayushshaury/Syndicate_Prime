@@ -1,5 +1,4 @@
 import React from 'react';
-import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { Hero } from '@/components/Hero';
 import { CinematicPreloader } from '@/components/CinematicPreloader';
@@ -8,6 +7,7 @@ import { HomeLiveContent } from '@/components/HomeLiveContent';
 import { HowToRegister } from '@/components/HowToRegister';
 import { FaqAccordion } from '@/components/FaqAccordion';
 import { Scroll3DReveal } from '@/components/Scroll3D';
+import { DOMINATION_REGISTRATION_URL } from '@/lib/dominationSeries';
 
 export default function HomePage() {
   return (
@@ -67,16 +67,18 @@ export default function HomePage() {
                   READY TO CLAIM YOUR SLOT?
                 </h2>
                 <p className="mt-2 text-sm font-medium text-[var(--sp-muted)] md:text-base">
-                  Registration for Syndicate Prime Showdown Season 1 is open now — 100% free to enter.
+                  Registration for Domination Series: Extreme Rules Edition is open now — click Register Now and fill out the official Google Form.
                 </p>
               </div>
-              <Link
-                href="/events/syndicate-prime-showdown-s1/register"
+              <a
+                href={DOMINATION_REGISTRATION_URL}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="sp-clay-pill shrink-0 px-7 py-4 text-xs font-bold uppercase tracking-[0.2em]"
               >
-                Register Squad Now
+                Register Now
                 <ArrowRight className="h-4 w-4" />
-              </Link>
+              </a>
             </div>
           </div>
         </Scroll3DReveal>

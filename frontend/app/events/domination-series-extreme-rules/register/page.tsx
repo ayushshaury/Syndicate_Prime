@@ -46,7 +46,7 @@ export default function DominationRegisterPage() {
               rel="noopener noreferrer"
               className="sp-clay-pill px-7 py-3.5 text-xs font-bold uppercase tracking-[0.2em]"
             >
-              Open Registration Form
+              Open Registration Form — Register Now
               <ExternalLink className="h-4 w-4" />
             </a>
             <Link

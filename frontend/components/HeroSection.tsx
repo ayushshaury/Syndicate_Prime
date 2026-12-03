@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { ArrowRight, Crosshair, Trophy, Users } from 'lucide-react';
+import { DOMINATION_REGISTRATION_URL } from '@/lib/dominationSeries';
 import { LiveCountdown } from './LiveCountdown';
 
 export function HeroSection() {
@@ -75,10 +76,15 @@ export function HeroSection() {
           </div>
 
           <div className="mt-8 flex flex-wrap items-center gap-4">
-            <Link href="/events/syndicate-prime-showdown-s1/register" className="sp-btn-primary">
-              Register Your Team
+            <a
+              href={DOMINATION_REGISTRATION_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="sp-btn-primary"
+            >
+              Register Now
               <ArrowRight className="h-4 w-4" />
-            </Link>
+            </a>
             <Link href="/events" className="sp-btn-secondary">
               Explore Events
             </Link>

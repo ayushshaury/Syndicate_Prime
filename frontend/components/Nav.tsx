@@ -71,19 +71,30 @@ export const Nav = forwardRef<HTMLElement, NavProps>(function Nav(
                   className="h-1 w-1 rounded-full bg-[var(--sp-red)]/65"
                 />
               )}
-              <Link
-                href={item.href}
-                className={`relative px-1.5 py-1 text-[11px] font-semibold uppercase tracking-[0.26em] transition-colors ${
-                  item.active
-                    ? 'text-white'
-                    : 'text-[var(--sp-muted)] hover:text-white'
-                }`}
-              >
-                {item.label}
-                {item.active && (
-                  <span className="absolute -bottom-1 left-0 right-0 h-[2px] bg-[var(--sp-red)] shadow-[0_0_10px_rgba(255,40,70,0.95)]" />
-                )}
-              </Link>
+              {item.href.startsWith('http') ? (
+                <a
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="relative px-1.5 py-1 text-[11px] font-semibold uppercase tracking-[0.26em] text-[var(--sp-muted)] transition-colors hover:text-white"
+                >
+                  {item.label}
+                </a>
+              ) : (
+                <Link
+                  href={item.href}
+                  className={`relative px-1.5 py-1 text-[11px] font-semibold uppercase tracking-[0.26em] transition-colors ${
+                    item.active
+                      ? 'text-white'
+                      : 'text-[var(--sp-muted)] hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                  {item.active && (
+                    <span className="absolute -bottom-1 left-0 right-0 h-[2px] bg-[var(--sp-red)] shadow-[0_0_10px_rgba(255,40,70,0.95)]" />
+                  )}
+                </Link>
+              )}
             </React.Fragment>
           ))}
         </nav>
@@ -98,15 +109,17 @@ export const Nav = forwardRef<HTMLElement, NavProps>(function Nav(
             <Search className="h-4 w-4" />
           </Link>
 
-          <Link
+          <a
             href={HERO_CONFIG.cta.navButtonHref}
+            target="_blank"
+            rel="noopener noreferrer"
             onMouseEnter={onRegisterHover}
             className="sp-clay-pill px-5 py-2 text-[11px] font-bold uppercase tracking-[0.2em]"
             style={{ fontFamily: 'var(--font-body)' }}
           >
             {HERO_CONFIG.cta.navButtonLabel}
             <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          </a>
         </div>
 
         {/* Mobile Menu Button */}
@@ -124,26 +137,41 @@ export const Nav = forwardRef<HTMLElement, NavProps>(function Nav(
       {mobileOpen && (
         <div className="border-t border-[var(--sp-line)] bg-[#080607]/95 px-5 py-5 backdrop-blur-xl lg:hidden">
           <div className="flex flex-col gap-3">
-            {HERO_CONFIG.nav.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className={`text-xs font-bold uppercase tracking-[0.24em] ${
-                  item.active ? 'text-[var(--sp-red)]' : 'text-white/80'
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
-            <Link
+            {HERO_CONFIG.nav.map((item) =>
+              item.href.startsWith('http') ? (
+                <a
+                  key={item.label}
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setMobileOpen(false)}
+                  className="text-xs font-bold uppercase tracking-[0.24em] text-white/80"
+                >
+                  {item.label}
+                </a>
+              ) : (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className={`text-xs font-bold uppercase tracking-[0.24em] ${
+                    item.active ? 'text-[var(--sp-red)]' : 'text-white/80'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              )
+            )}
+            <a
               href={HERO_CONFIG.cta.navButtonHref}
+              target="_blank"
+              rel="noopener noreferrer"
               onClick={() => setMobileOpen(false)}
               className="sp-clay-pill mt-2 w-full py-2.5 text-xs font-bold uppercase tracking-[0.2em]"
             >
               {HERO_CONFIG.cta.navButtonLabel}
               <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            </a>
           </div>
         </div>
       )}

@@ -82,17 +82,28 @@ export function Navbar() {
                     className="h-1 w-1 rounded-full bg-[var(--sp-red)]/65"
                   />
                 )}
-                <Link
-                  href={item.href}
-                  className={`relative px-1.5 py-1 text-[11px] font-semibold uppercase tracking-[0.26em] transition-colors ${
-                    active ? 'text-white' : 'text-[var(--sp-muted)] hover:text-white'
-                  }`}
-                >
-                  {item.label}
-                  {active && (
-                    <span className="absolute -bottom-1 left-0 right-0 h-[2px] bg-[var(--sp-red)] shadow-[0_0_10px_rgba(255,40,70,0.95)]" />
-                  )}
-                </Link>
+                {item.href.startsWith('http') ? (
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="relative px-1.5 py-1 text-[11px] font-semibold uppercase tracking-[0.26em] text-[var(--sp-muted)] transition-colors hover:text-white"
+                  >
+                    {item.label}
+                  </a>
+                ) : (
+                  <Link
+                    href={item.href}
+                    className={`relative px-1.5 py-1 text-[11px] font-semibold uppercase tracking-[0.26em] transition-colors ${
+                      active ? 'text-white' : 'text-[var(--sp-muted)] hover:text-white'
+                    }`}
+                  >
+                    {item.label}
+                    {active && (
+                      <span className="absolute -bottom-1 left-0 right-0 h-[2px] bg-[var(--sp-red)] shadow-[0_0_10px_rgba(255,40,70,0.95)]" />
+                    )}
+                  </Link>
+                )}
               </React.Fragment>
             );
           })}
@@ -144,14 +155,16 @@ export function Navbar() {
             <Search className="h-4 w-4" />
           </Link>
 
-          <Link
+          <a
             href={HERO_CONFIG.cta.navButtonHref}
+            target="_blank"
+            rel="noopener noreferrer"
             className="sp-clay-pill px-5 py-2 text-[11px] font-bold uppercase tracking-[0.2em]"
             style={{ fontFamily: 'var(--font-body)' }}
           >
             {HERO_CONFIG.cta.navButtonLabel}
             <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          </a>
         </div>
 
         <button
@@ -172,7 +185,18 @@ export function Navbar() {
                 item.href === '/'
                   ? pathname === '/'
                   : pathname === item.href || pathname?.startsWith(`${item.href}/`);
-              return (
+              return item.href.startsWith('http') ? (
+                <a
+                  key={item.label}
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setMobileOpen(false)}
+                  className="text-xs font-bold uppercase tracking-[0.24em] text-white/80"
+                >
+                  {item.label}
+                </a>
+              ) : (
                 <Link
                   key={item.label}
                   href={item.href}
@@ -215,14 +239,16 @@ export function Navbar() {
                   Sign In
                 </Link>
               )}
-              <Link
+              <a
                 href={HERO_CONFIG.cta.navButtonHref}
+                target="_blank"
+                rel="noopener noreferrer"
                 onClick={() => setMobileOpen(false)}
                 className="sp-clay-pill mt-1 w-full py-2.5 text-xs font-bold uppercase tracking-[0.2em]"
               >
                 {HERO_CONFIG.cta.navButtonLabel}
                 <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              </a>
             </div>
           </div>
         </div>

@@ -1200,7 +1200,7 @@ export default function DominationSeriesAdminPage() {
               <input
                 value={cfgStreamUrl}
                 onChange={(e) => setCfgStreamUrl(e.target.value)}
-                placeholder="https://www.youtube.com/@SyndiactePrime"
+                placeholder="https://www.youtube.com/@SyndicatePrimeOG"
                 className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-xs text-white"
               />
             </div>

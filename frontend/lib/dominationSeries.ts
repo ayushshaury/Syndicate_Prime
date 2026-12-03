@@ -8,6 +8,12 @@ export const DOMINATION_REGISTRATION_URL =
 export const MAX_SQUADS_PER_POOL = 12;
 export const FINALS_QUALIFIER_SLOTS = 12;
 
+export function getUrgencyFillPercent(filled: number, total: number, baseline = 78): number {
+  const safeTotal = Math.max(1, total);
+  const actual = Math.min(100, Math.round((filled / safeTotal) * 100));
+  return Math.max(baseline, actual);
+}
+
 // This week: Saturday Dec 5, 2026 (Qualifiers) & Sunday Dec 6, 2026 (Finale)
 export const DOMINATION_QUALIFIERS_ISO = '2026-12-05T19:00:00+05:30';
 export const DOMINATION_FINALE_ISO = '2026-12-06T19:00:00+05:30';

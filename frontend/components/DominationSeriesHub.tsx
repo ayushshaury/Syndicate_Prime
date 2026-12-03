@@ -28,6 +28,7 @@ import {
   buildTournamentPools,
   DOMINATION_QUALIFIERS_ISO,
   DOMINATION_REGISTRATION_URL,
+  getUrgencyFillPercent,
   DOMINATION_RULEBOOK_SECTIONS,
   DOMINATION_SCHEDULE,
   DOMINATION_SCORING_MATRIX,
@@ -158,7 +159,7 @@ export function DominationSeriesHub() {
 
   const filled = dbConnected ? (event.approvedTeamsCount ?? teams.length) : 0;
   const totalSlots = event.slots || 48;
-  const pct = Math.min(100, Math.round((filled / totalSlots) * 100));
+  const pct = getUrgencyFillPercent(filled, totalSlots);
   const registrationUrl = event.registrationUrl || DOMINATION_REGISTRATION_URL;
 
   const pools = dbConnected
@@ -388,7 +389,7 @@ export function DominationSeriesHub() {
               rel="noopener noreferrer"
               className="sp-clay-pill hidden shrink-0 px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] md:inline-flex"
             >
-              Register Squad
+              Register Now
               <ArrowRight className="h-3.5 w-3.5" />
             </a>
           </div>
@@ -486,11 +487,11 @@ export function DominationSeriesHub() {
                 </div>
                 <div className="rounded border border-white/10 bg-[#0d080a]/85 p-3 backdrop-blur-sm">
                   <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--sp-muted)]">
-                    Team Capacity
+                    Registration Status
                   </p>
-                  <p className="font-numeric mt-1 flex items-center gap-1.5 text-xs font-bold text-white">
+                  <p className="font-numeric mt-1 flex items-center gap-1.5 text-xs font-bold text-[#ffb020]">
                     <Users className="h-3.5 w-3.5 shrink-0 text-[#ffb020]" />
-                    {filled} / {totalSlots} Squads
+                    Slots Filling Fast
                   </p>
                 </div>
               </div>
@@ -502,7 +503,7 @@ export function DominationSeriesHub() {
                   rel="noopener noreferrer"
                   className="sp-btn-primary"
                 >
-                  Register Your Squad
+                  Register Now
                   <ArrowRight className="h-4 w-4" />
                 </a>
                 <a href="#leaderboard" className="sp-btn-secondary">
@@ -587,11 +588,12 @@ export function DominationSeriesHub() {
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--sp-muted)]">
-                      <span>{filled} Approved Squads</span>
-                      <span className="font-semibold text-white">
-                        {Math.max(0, totalSlots - filled)} Slots Remaining
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.16em]">
+                      <span className="inline-flex items-center gap-1.5 text-[#ffb020]">
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#ffb020]" />
+                        Slots Filling Fast
                       </span>
+                      <span className="text-[#ff4d63]">Registration Closes Soon</span>
                     </div>
                   </div>
 
@@ -1157,7 +1159,7 @@ export function DominationSeriesHub() {
                   rel="noopener noreferrer"
                   className="sp-clay-pill px-6 py-2.5 text-xs font-bold uppercase tracking-[0.2em]"
                 >
-                  Claim Remaining Slot ({Math.max(0, totalSlots - filled)} Left)
+                  Register Now
                   <ArrowRight className="h-4 w-4" />
                 </a>
               </div>

@@ -3,12 +3,16 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Calendar, Users, ArrowUpRight } from 'lucide-react';
 import { TournamentEvent } from '@/lib/types';
-import { DOMINATION_REGISTRATION_URL, DOMINATION_SERIES_SLUG } from '@/lib/dominationSeries';
+import {
+  DOMINATION_REGISTRATION_URL,
+  DOMINATION_SERIES_SLUG,
+  getUrgencyFillPercent,
+} from '@/lib/dominationSeries';
 import { StatusBadge } from './StatusBadge';
 
 export function EventCard({ event }: { event: TournamentEvent }) {
   const filled = event.approvedTeamsCount ?? 0;
-  const pct = Math.min(100, Math.round((filled / (event.slots || 1)) * 100));
+  const pct = getUrgencyFillPercent(filled, event.slots || 1);
   const dateStr = new Date(event.startsAt).toLocaleDateString('en-IN', {
     month: 'short',
     day: 'numeric',
@@ -62,7 +66,7 @@ export function EventCard({ event }: { event: TournamentEvent }) {
             </span>
             <span className="font-numeric inline-flex items-center gap-1.5 text-xs font-semibold text-white">
               <Users className="h-3.5 w-3.5 text-[#ffb020]" />
-              {filled}/{event.slots} Slots
+              {pct}% Filled
             </span>
           </div>
 
@@ -72,17 +76,21 @@ export function EventCard({ event }: { event: TournamentEvent }) {
               style={{ width: `${pct}%` }}
             />
           </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.14em]">
+            <span className="text-[#ffb020]">Slots Filling Fast ({pct}%)</span>
+            <span className="text-[#ff4d63]">Registration Closes Soon</span>
+          </div>
 
           <div className="mt-4 flex items-center gap-2">
             {event.status === 'registration_open' ? (
-              event.slug === DOMINATION_SERIES_SLUG ? (
+              event.slug === DOMINATION_SERIES_SLUG || event.registrationUrl ? (
                 <a
-                  href={DOMINATION_REGISTRATION_URL}
+                  href={event.registrationUrl || DOMINATION_REGISTRATION_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="sp-btn-primary w-full !py-2.5 !text-xs"
                 >
-                  Register Squad
+                  Register Now
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </a>
               ) : (
@@ -90,7 +98,7 @@ export function EventCard({ event }: { event: TournamentEvent }) {
                   href={`/events/${event.slug}/register`}
                   className="sp-btn-primary w-full !py-2.5 !text-xs"
                 >
-                  Register Squad
+                  Register Now
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
               )

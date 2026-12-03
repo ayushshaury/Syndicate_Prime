@@ -21,6 +21,7 @@ import {
   DOMINATION_REGISTRATION_URL,
   DOMINATION_SERIES_EVENT,
   DOMINATION_SERIES_SLUG,
+  getUrgencyFillPercent,
 } from '@/lib/dominationSeries';
 import { TournamentEvent } from '@/lib/types';
 import dynamic from 'next/dynamic';
@@ -162,7 +163,7 @@ export function DominationSeriesBanner() {
   const currentEvent = liveEvent || DOMINATION_SERIES_EVENT;
   const filled = liveEvent ? (liveEvent.approvedTeamsCount ?? 0) : 0;
   const total = currentEvent.slots || 48;
-  const pct = Math.min(100, Math.round((filled / total) * 100));
+  const pct = getUrgencyFillPercent(filled, total);
   const seriesHubHref = `/events/${DOMINATION_SERIES_SLUG}`;
 
   const handleCardClick = (e: React.MouseEvent<HTMLElement>) => {
@@ -374,7 +375,7 @@ export function DominationSeriesBanner() {
                   </span>
                   <span className="font-numeric inline-flex items-center gap-1.5 font-bold text-white">
                     <Users className="h-3.5 w-3.5 text-[var(--sp-red)]" />
-                    {filled}/{total}
+                    {pct}% Filled
                   </span>
                 </div>
                 <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
@@ -382,6 +383,13 @@ export function DominationSeriesBanner() {
                     className="h-full bg-gradient-to-r from-[var(--sp-red)] to-[#ffb020]"
                     style={{ width: `${pct}%` }}
                   />
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.16em]">
+                  <span className="inline-flex items-center gap-1.5 text-[#ffb020]">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#ffb020]" />
+                    Slots Filling Fast
+                  </span>
+                  <span className="text-[#ff4d63]">Registration Closes Soon</span>
                 </div>
               </div>
             </div>
@@ -423,7 +431,7 @@ export function DominationSeriesBanner() {
                 rel="noopener noreferrer"
                 className="sp-btn-secondary"
               >
-                Register Squad
+                Register Now
                 <ArrowRight className="h-4 w-4" />
               </a>
             </div>

@@ -2,62 +2,63 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Check, ShieldCheck, Trophy, Users, Zap } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink, FileSpreadsheet, MessageSquare, Trophy, Users } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { DOMINATION_REGISTRATION_URL, DOMINATION_SERIES_SLUG } from '@/lib/dominationSeries';
 
 const STEPS = [
   {
     step: '01',
-    title: 'Create Captain Account',
-    short: 'Sign Up',
-    icon: ShieldCheck,
-    desc: 'Register your captain profile with an email address. Your account lets you submit rosters, track approvals, and vote in community polls.',
+    title: 'Click Register Now',
+    short: 'Start',
+    icon: FileSpreadsheet,
+    desc: 'All tournament registrations are handled through our official Google Form. Click any "Register Now" button on the site to open the registration form.',
     checklist: [
-      'Instant email-based public sign-up',
-      '100% free — no entry fee or hidden passes',
-      'Track pending, waitlisted, or approved slots in real time',
+      'Direct Google Form registration — no separate form portal required',
+      '100% free entry — zero hidden fees or slot charges',
+      'Mandatory registration path for Domination Series: Extreme Rules Edition',
     ],
-    ctaLabel: 'Create Account',
-    ctaHref: '/signup',
+    ctaLabel: 'Register Now',
+    ctaHref: DOMINATION_REGISTRATION_URL,
   },
   {
     step: '02',
-    title: 'Select Open Tournament',
-    short: 'Pick Event',
-    icon: Trophy,
-    desc: 'Browse upcoming Free Fire events, inspect map pools (Bermuda, Purgatory, Kalahari), check slot availability, and review tournament rules.',
+    title: 'Fill Out the Google Form',
+    short: 'Submit Form',
+    icon: Users,
+    desc: 'Complete every field inside the official Google Form with your Team Name, Team Leader contact, valid student/identity numbers, and all 4 mandatory squad players.',
     checklist: [
-      'Filter by Registration Open, Live, or Completed',
-      'View prize pool breakdown & match schedule',
-      'Check squad size & allowed substitutes per event',
+      'Full 4-player squad required (no unregistered players allowed)',
+      'Double-check Free Fire UIDs and leader WhatsApp contact',
+      'Ensure Bermuda & Purgatory maps are downloaded by all players',
     ],
-    ctaLabel: 'Browse Events',
-    ctaHref: '/events',
+    ctaLabel: 'Register Now',
+    ctaHref: DOMINATION_REGISTRATION_URL,
   },
   {
     step: '03',
-    title: 'Submit Verified Roster',
-    short: 'Add Squad',
-    icon: Users,
-    desc: 'Enter your Team Name, 2–5 character Tag, and 4 main players (plus optional substitutes) with their exact numeric Free Fire UIDs.',
+    title: 'Join Official WhatsApp Group',
+    short: 'Verify Slot',
+    icon: MessageSquare,
+    desc: 'After submitting the Google Form, Team Leaders are added to the official Syndicate Prime WhatsApp group for room IDs, passwords, and announcements.',
     checklist: [
-      'Automatic duplicate UID & conflict detection',
-      'Assign roles: IGL, Rusher, Support, Sniper, Flex',
-      'Real names & ages remain strictly admin-only',
+      'Admins verify Google Form entries and assign qualifier pools',
+      'Max 12 squads per qualifier pool, 2 matches per group',
+      'Stay active in the leader group before match kickoff',
     ],
-    ctaLabel: 'Register Squad',
-    ctaHref: '/events/syndicate-prime-showdown-s1/register',
+    ctaLabel: 'View Series Hub',
+    ctaHref: `/events/${DOMINATION_SERIES_SLUG}`,
   },
   {
     step: '04',
     title: 'Confirm Slot & Drop In',
     short: 'Compete',
-    icon: Zap,
-    desc: 'Once approved by Syndicate Prime admins, your squad receives an official slot number and appears on public team & leaderboard pages.',
+    icon: Trophy,
+    desc: 'Drop into Bermuda & Purgatory on match day, upload your end-game stats screenshot within 15 minutes, and climb the live Extreme Rules standings.',
     checklist: [
-      '12 placement points for Booyah + 1 pt per kill',
-      'Live match-by-match scoreboard updates',
-      'Top-three podium recognition & prize eligibility',
+      'Extreme Rules: 15 pts for Booyah + 2 points per kill',
+      'Top 12 squads advance to Sunday Grand Finals',
+      'Tie-breakers: total kills first, then total damage',
     ],
     ctaLabel: 'View Leaderboard',
     ctaHref: '/leaderboard',
@@ -159,10 +160,22 @@ export function HowToRegister() {
             </ul>
 
             <div className="mt-7">
-              <Link href={current.ctaHref} className="sp-btn-primary">
-                {current.ctaLabel}
-                <ArrowRight className="h-4 w-4" />
-              </Link>
+              {current.ctaHref.startsWith('http') ? (
+                <a
+                  href={current.ctaHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="sp-btn-primary"
+                >
+                  {current.ctaLabel}
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              ) : (
+                <Link href={current.ctaHref} className="sp-btn-primary">
+                  {current.ctaLabel}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              )}
             </div>
           </motion.div>
         </AnimatePresence>

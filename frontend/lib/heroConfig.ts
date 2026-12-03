@@ -1,3 +1,5 @@
+import { DOMINATION_REGISTRATION_URL } from './dominationSeries';
+
 export interface HeroNavItem {
   label: string;
   href: string;
@@ -24,11 +26,11 @@ export const HERO_CONFIG = {
     { label: 'TEAMS', href: '/teams' },
     { label: 'LEADERBOARD', href: '/leaderboard' },
     { label: 'POLLS', href: '/polls' },
-    { label: 'REGISTER', href: '/events/syndicate-prime-showdown-s1/register' },
+    { label: 'REGISTER', href: DOMINATION_REGISTRATION_URL },
   ] as HeroNavItem[],
   cta: {
     navButtonLabel: 'REGISTER NOW',
-    navButtonHref: '/events/syndicate-prime-showdown-s1/register',
+    navButtonHref: DOMINATION_REGISTRATION_URL,
   },
   topMeta: {
     leftLabel: 'FREE FIRE ESPORTS',
@@ -78,6 +80,6 @@ export const HERO_CONFIG = {
     { id: 'x', label: 'X', href: 'https://x.com' },
     { id: 'discord', label: 'Discord', href: 'https://discord.com' },
     { id: 'instagram', label: 'Instagram', href: 'https://www.instagram.com/syndiacteprime/' },
-    { id: 'youtube', label: 'YouTube', href: 'https://www.youtube.com/@SyndiactePrime' },
+    { id: 'youtube', label: 'YouTube', href: 'https://www.youtube.com/@SyndicatePrimeOG' },
   ],
 } as const;

@@ -16,6 +16,7 @@ import {
   DOMINATION_REGISTRATION_URL,
   DOMINATION_SERIES_EVENT,
   DOMINATION_SERIES_SLUG,
+  getUrgencyFillPercent,
 } from '@/lib/dominationSeries';
 import { LeaderboardRow, TournamentEvent } from '@/lib/types';
 import { Scroll3DReveal, Tilt3DCard } from '@/components/Scroll3D';
@@ -107,7 +108,7 @@ export function HomeLiveContent() {
 
   const filledSlots = dbSynced ? (featuredEvent.approvedTeamsCount ?? 0) : 0;
   const totalSlots = featuredEvent.slots || 48;
-  const slotPct = Math.min(100, Math.round((filledSlots / totalSlots) * 100));
+  const slotPct = getUrgencyFillPercent(filledSlots, totalSlots);
   const seriesHref = `/events/${DOMINATION_SERIES_SLUG}`;
 
   const handleFeaturedClick = (e: React.MouseEvent<HTMLElement>) => {
@@ -241,7 +242,7 @@ export function HomeLiveContent() {
                       </p>
                       <div className="mt-3 flex items-center justify-between border-t border-[#5e0b16]/50 pt-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#9e8e8c]">
                         <span>Enter Before The Bloodbath</span>
-                        <span className="text-[#ff3352]">{totalSlots - filledSlots} Slots Left</span>
+                        <span className="text-[#ff3352]">Slots Filling Fast</span>
                       </div>
                     </div>
                   </div>
@@ -314,7 +315,7 @@ export function HomeLiveContent() {
                           </span>
                           <span className="font-numeric inline-flex items-center gap-1.5 font-bold text-white">
                             <Users className="h-3.5 w-3.5 text-[var(--sp-red)]" />
-                            {filledSlots}/{totalSlots} Squads ({slotPct}%)
+                            {slotPct}% Filled
                           </span>
                         </div>
                         <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10">
@@ -322,6 +323,13 @@ export function HomeLiveContent() {
                             className="h-full rounded-full bg-gradient-to-r from-[var(--sp-red)] via-[#ff5e3a] to-[#ffb020] shadow-[0_0_12px_rgba(255,40,70,0.6)] transition-all duration-500"
                             style={{ width: `${slotPct}%` }}
                           />
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.16em]">
+                          <span className="inline-flex items-center gap-1.5 text-[#ffb020]">
+                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#ffb020]" />
+                            Slots Filling Fast
+                          </span>
+                          <span className="text-[#ff4d63]">Registration Closes Soon</span>
                         </div>
                       </div>
                     </div>
@@ -341,7 +349,7 @@ export function HomeLiveContent() {
                         rel="noopener noreferrer"
                         className="sp-btn-secondary"
                       >
-                        Register Squad
+                        Register Now
                         <ArrowRight className="h-4 w-4" />
                       </a>
                     </div>
