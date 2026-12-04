@@ -987,8 +987,46 @@ router.post('/polls', validateBody(createPollSchema), async (req, res, next) => 
 
 router.patch('/polls/:id', async (req, res, next) => {
   try {
-    const poll = await Poll.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const { options, ...pollUpdates } = req.body || {};
+    const poll = await Poll.findByIdAndUpdate(req.params.id, pollUpdates, { new: true });
     if (!poll) return res.status(404).json({ error: 'Poll not found' });
+
+    if (Array.isArray(options)) {
+      const cleaned = options
+        .map((opt) =>
+          typeof opt === 'string'
+            ? { id: undefined, label: opt.trim() }
+            : { id: opt?.id, label: String(opt?.label || '').trim() }
+        )
+        .filter((opt) => opt.label.length > 0);
+
+      if (cleaned.length < 2) {
+        return res.status(400).json({ error: 'A poll must have at least 2 options.' });
+      }
+
+      const existing = await PollOption.find({ pollId: poll._id }).lean();
+      const existingIds = new Set(existing.map((o) => o._id.toString()));
+      const keptIds = new Set();
+
+      for (const opt of cleaned) {
+        if (opt.id && existingIds.has(String(opt.id))) {
+          keptIds.add(String(opt.id));
+          await PollOption.findByIdAndUpdate(opt.id, { label: opt.label });
+        } else {
+          const created = await PollOption.create({
+            pollId: poll._id,
+            label: opt.label,
+            votesCount: 0,
+          });
+          keptIds.add(created._id.toString());
+        }
+      }
+
+      const removedIds = [...existingIds].filter((id) => !keptIds.has(id));
+      if (removedIds.length > 0) {
+        await PollOption.deleteMany({ _id: { $in: removedIds }, pollId: poll._id });
+      }
+    }
 
     await recordAudit({
       actorId: req.user._id,
@@ -999,6 +1037,31 @@ router.patch('/polls/:id', async (req, res, next) => {
     });
 
     return res.json({ poll });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/polls/:id', async (req, res, next) => {
+  try {
+    const poll = await Poll.findById(req.params.id);
+    if (!poll) return res.status(404).json({ error: 'Poll not found' });
+
+    await Promise.all([
+      PollOption.deleteMany({ pollId: poll._id }),
+      PollVote.deleteMany({ pollId: poll._id }),
+    ]);
+    await Poll.findByIdAndDelete(poll._id);
+
+    await recordAudit({
+      actorId: req.user._id,
+      action: 'DELETE_POLL',
+      entity: 'Poll',
+      entityId: poll._id,
+      before: { question: poll.question, eventId: poll.eventId },
+    });
+
+    return res.json({ deleted: true, pollId: req.params.id });
   } catch (error) {
     next(error);
   }

@@ -116,7 +116,7 @@ export function DominationSeriesHub() {
             setTopPlayers(published ? res.topPlayers || [] : []);
           }
         })
-        .catch(() => {})
+        .catch(() => { })
         .finally(() => setRefreshingLb(false));
     },
     [lbScope]
@@ -138,7 +138,7 @@ export function DominationSeriesHub() {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     loadSeriesLeaderboard(lbScope);
   }, [lbScope, loadSeriesLeaderboard]);
 
@@ -173,11 +173,11 @@ export function DominationSeriesHub() {
   const normalizedQuery = squadQuery.trim().toLowerCase();
   const filteredTeams = normalizedQuery
     ? teams.filter(
-        (t) =>
-          t.name.toLowerCase().includes(normalizedQuery) ||
-          t.tag.toLowerCase().includes(normalizedQuery) ||
-          (t.leaderName || '').toLowerCase().includes(normalizedQuery)
-      )
+      (t) =>
+        t.name.toLowerCase().includes(normalizedQuery) ||
+        t.tag.toLowerCase().includes(normalizedQuery) ||
+        (t.leaderName || '').toLowerCase().includes(normalizedQuery)
+    )
     : teams;
 
   // Scroll-spy for section navigation pills
@@ -371,11 +371,10 @@ export function DominationSeriesHub() {
                     key={sec.id}
                     href={`#${sec.id}`}
                     onClick={() => setActiveSection(sec.id)}
-                    className={`shrink-0 rounded-full px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] transition-all ${
-                      isActive
-                        ? 'border border-[var(--sp-red)] bg-[var(--sp-red)]/15 text-white shadow-[0_0_14px_rgba(255,40,70,0.3)]'
-                        : 'border border-white/10 bg-white/[0.02] text-[var(--sp-muted)] hover:border-[var(--sp-red)]/60 hover:text-white'
-                    }`}
+                    className={`shrink-0 rounded-full px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] transition-all ${isActive
+                      ? 'border border-[var(--sp-red)] bg-[var(--sp-red)]/15 text-white shadow-[0_0_14px_rgba(255,40,70,0.3)]'
+                      : 'border border-white/10 bg-white/[0.02] text-[var(--sp-muted)] hover:border-[var(--sp-red)]/60 hover:text-white'
+                      }`}
                   >
                     {sec.label}
                   </a>
@@ -664,11 +663,10 @@ export function DominationSeriesHub() {
                       key={tab.id}
                       type="button"
                       onClick={() => setLbScope(tab.id)}
-                      className={`cursor-pointer rounded-full px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] transition-all ${
-                        lbScope === tab.id
-                          ? 'sp-clay-pill'
-                          : 'border border-[var(--sp-red)]/30 bg-white/[0.03] text-[var(--sp-muted)] hover:border-[var(--sp-red)] hover:text-white'
-                      }`}
+                      className={`cursor-pointer rounded-full px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] transition-all ${lbScope === tab.id
+                        ? 'sp-clay-pill'
+                        : 'border border-[var(--sp-red)]/30 bg-white/[0.03] text-[var(--sp-muted)] hover:border-[var(--sp-red)] hover:text-white'
+                        }`}
                     >
                       {tab.label}
                     </button>
@@ -1034,11 +1032,10 @@ export function DominationSeriesHub() {
                 <button
                   type="button"
                   onClick={() => setActivePoolId('all')}
-                  className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] transition-all ${
-                    activePoolId === 'all'
-                      ? 'sp-clay-pill'
-                      : 'border border-[var(--sp-red)]/30 bg-white/[0.03] text-[var(--sp-muted)] hover:border-[var(--sp-red)] hover:text-white'
-                  }`}
+                  className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] transition-all ${activePoolId === 'all'
+                    ? 'sp-clay-pill'
+                    : 'border border-[var(--sp-red)]/30 bg-white/[0.03] text-[var(--sp-muted)] hover:border-[var(--sp-red)] hover:text-white'
+                    }`}
                 >
                   All Pools ({pools.length})
                 </button>
@@ -1047,11 +1044,10 @@ export function DominationSeriesHub() {
                     key={pool.id}
                     type="button"
                     onClick={() => setActivePoolId(pool.id)}
-                    className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] transition-all ${
-                      activePoolId === pool.id
-                        ? 'sp-clay-pill'
-                        : 'border border-[var(--sp-red)]/30 bg-white/[0.03] text-[var(--sp-muted)] hover:border-[var(--sp-red)] hover:text-white'
-                    }`}
+                    className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] transition-all ${activePoolId === pool.id
+                      ? 'sp-clay-pill'
+                      : 'border border-[var(--sp-red)]/30 bg-white/[0.03] text-[var(--sp-muted)] hover:border-[var(--sp-red)] hover:text-white'
+                      }`}
                   >
                     {pool.name} ({pool.squadCount})
                   </button>

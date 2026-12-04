@@ -12,15 +12,18 @@ import {
   Flame,
   Layers,
   Lock,
+  Pencil,
   Plus,
   RefreshCw,
   Save,
   Search,
   Settings,
+  Trash2,
   Trophy,
   UserPlus,
   Users,
   Vote,
+  X,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { EventPool, LeaderboardRow, Team, TournamentEvent } from '@/lib/types';
@@ -120,9 +123,12 @@ export default function DominationSeriesAdminPage() {
   const [cfgKillPoints, setCfgKillPoints] = useState(2);
   const [cfgRules, setCfgRules] = useState('');
 
-  // Poll creation state
+  // Poll creation & editing state
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptionsText, setPollOptionsText] = useState('');
+  const [editingPollId, setEditingPollId] = useState<string | null>(null);
+  const [editPollQuestion, setEditPollQuestion] = useState('');
+  const [editPollOptions, setEditPollOptions] = useState<Array<{ id?: string; label: string }>>([]);
   const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
   const cfgInitializedRef = useRef(false);
 
@@ -462,6 +468,67 @@ export default function DominationSeriesAdminPage() {
         body: JSON.stringify({ closedEarly: !poll.isClosed }),
       });
       await loadWorkspace();
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleDeletePoll = async (pollId: string, question: string) => {
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(`Delete poll "${question}"? All votes on this poll will be removed.`)
+    ) {
+      return;
+    }
+    setBusyAction(true);
+    setStatusFeedback('');
+    try {
+      await apiFetch(`/admin/polls/${pollId}`, {
+        method: 'DELETE',
+      });
+      if (editingPollId === pollId) {
+        setEditingPollId(null);
+      }
+      await loadWorkspace();
+      setStatusFeedback(`Deleted poll "${question}".`);
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const startEditPoll = (poll: AdminPoll) => {
+    setEditingPollId(poll.id);
+    setEditPollQuestion(poll.question);
+    setEditPollOptions(poll.options.map((o) => ({ id: o.id, label: o.label })));
+  };
+
+  const cancelEditPoll = () => {
+    setEditingPollId(null);
+    setEditPollQuestion('');
+    setEditPollOptions([]);
+  };
+
+  const handleSaveEditPoll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPollId) return;
+    const cleanedOptions = editPollOptions
+      .map((o) => ({ id: o.id, label: o.label.trim() }))
+      .filter((o) => o.label.length > 0);
+    if (!editPollQuestion.trim() || cleanedOptions.length < 2) return;
+
+    setBusyAction(true);
+    setStatusFeedback('');
+    try {
+      await apiFetch(`/admin/polls/${editingPollId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          question: editPollQuestion.trim(),
+          options: cleanedOptions,
+        }),
+      });
+      setEditingPollId(null);
+      await loadWorkspace();
+      setStatusFeedback(`Updated poll "${editPollQuestion.trim()}".`);
     } finally {
       setBusyAction(false);
     }
@@ -1463,33 +1530,147 @@ export default function DominationSeriesAdminPage() {
                   <span className="font-numeric text-[10px] font-bold uppercase text-[#ffb020]">
                     {poll.totalVotes} Votes · {poll.isClosed ? 'Closed' : 'Active'}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => togglePollClose(poll)}
-                    className="cursor-pointer rounded-lg border border-white/15 bg-[#080607] px-2.5 py-1 text-[10px] font-bold uppercase text-white/85 hover:border-[var(--sp-red)]"
-                  >
-                    {poll.isClosed ? 'Reopen' : 'Close Poll'}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busyAction}
+                      onClick={() =>
+                        editingPollId === poll.id ? cancelEditPoll() : startEditPoll(poll)
+                      }
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-[#080607] px-2.5 py-1 text-[10px] font-bold uppercase text-[#ffb020] hover:border-[#ffb020] disabled:opacity-40"
+                    >
+                      {editingPollId === poll.id ? (
+                        <>
+                          <X className="h-3 w-3" />
+                          Cancel
+                        </>
+                      ) : (
+                        <>
+                          <Pencil className="h-3 w-3" />
+                          Edit
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyAction}
+                      onClick={() => togglePollClose(poll)}
+                      className="cursor-pointer rounded-lg border border-white/15 bg-[#080607] px-2.5 py-1 text-[10px] font-bold uppercase text-white/85 hover:border-[var(--sp-red)] disabled:opacity-40"
+                    >
+                      {poll.isClosed ? 'Reopen' : 'Close Poll'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyAction}
+                      onClick={() => handleDeletePoll(poll.id, poll.question)}
+                      aria-label={`Delete poll ${poll.question}`}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--sp-red)]/35 bg-[var(--sp-red)]/10 px-2.5 py-1 text-[10px] font-bold uppercase text-[#ff6b7f] transition-colors hover:border-[var(--sp-red)] hover:bg-[var(--sp-red)]/20 hover:text-white disabled:opacity-40"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Delete
+                    </button>
+                  </div>
                 </div>
-                <h3 className="mt-3 text-sm font-bold text-white">{poll.question}</h3>
-                <div className="mt-3 space-y-2">
-                  {poll.options.map((opt) => (
-                    <div key={opt.id} className="space-y-1 text-xs">
-                      <div className="flex justify-between text-white">
-                        <span>{opt.label}</span>
-                        <span className="font-numeric text-[#ffb020]">
-                          {opt.votesCount} ({opt.percentage}%)
-                        </span>
-                      </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-                        <div
-                          className="h-full bg-[var(--sp-red)]"
-                          style={{ width: `${opt.percentage}%` }}
-                        />
-                      </div>
+                {editingPollId === poll.id ? (
+                  <form onSubmit={handleSaveEditPoll} className="mt-3 space-y-3">
+                    <div>
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+                        Question
+                      </label>
+                      <input
+                        required
+                        value={editPollQuestion}
+                        onChange={(e) => setEditPollQuestion(e.target.value)}
+                        className="mt-1 h-9 w-full rounded-lg border border-white/15 bg-[#080607] px-3 text-xs text-white"
+                      />
                     </div>
-                  ))}
-                </div>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--sp-muted)]">
+                          Options
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditPollOptions((prev) => [...prev, { label: '' }])
+                          }
+                          className="inline-flex cursor-pointer items-center gap-1 text-[10px] font-bold uppercase text-[#ffb020] hover:text-white"
+                        >
+                          <Plus className="h-3 w-3" />
+                          Add Option
+                        </button>
+                      </div>
+                      {editPollOptions.map((opt, idx) => (
+                        <div key={opt.id || idx} className="flex items-center gap-2">
+                          <input
+                            required
+                            value={opt.label}
+                            onChange={(e) =>
+                              setEditPollOptions((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx ? { ...item, label: e.target.value } : item
+                                )
+                              )
+                            }
+                            placeholder={`Option ${idx + 1}`}
+                            className="h-8 flex-1 rounded-lg border border-white/15 bg-[#080607] px-3 text-xs text-white"
+                          />
+                          {editPollOptions.length > 2 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditPollOptions((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              aria-label="Remove option"
+                              className="cursor-pointer rounded-lg border border-white/15 bg-[#080607] p-1.5 text-[var(--sp-muted)] hover:border-[var(--sp-red)] hover:text-white"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={cancelEditPoll}
+                        className="cursor-pointer rounded-lg border border-white/15 bg-[#080607] px-3 py-1.5 text-[11px] font-bold uppercase text-white/80 hover:border-white/30"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={busyAction}
+                        className="sp-clay-pill cursor-pointer px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider disabled:opacity-40"
+                      >
+                        <Save className="h-3.5 w-3.5" />
+                        Save Poll
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <h3 className="mt-3 text-sm font-bold text-white">{poll.question}</h3>
+                    <div className="mt-3 space-y-2">
+                      {poll.options.map((opt) => (
+                        <div key={opt.id} className="space-y-1 text-xs">
+                          <div className="flex justify-between text-white">
+                            <span>{opt.label}</span>
+                            <span className="font-numeric text-[#ffb020]">
+                              {opt.votesCount} ({opt.percentage}%)
+                            </span>
+                          </div>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                            <div
+                              className="h-full bg-[var(--sp-red)]"
+                              style={{ width: `${opt.percentage}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             ))}
             {(workspace?.polls || []).length === 0 && (
