@@ -114,6 +114,7 @@ export function serializeEvent(eventDoc) {
     teamsPublished: Boolean(raw.teamsPublished),
     poolsPublished: Boolean(raw.poolsPublished),
     leaderboardPublished: Boolean(raw.leaderboardPublished),
+    pollsPublished: Boolean(raw.pollsPublished),
     maxTeamsPerPool: raw.maxTeamsPerPool || 12,
     registrationUrl: raw.registrationUrl || '',
     scoringConfig: {

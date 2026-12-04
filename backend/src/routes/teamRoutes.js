@@ -2,27 +2,36 @@ import { Router } from 'express';
 import { Team, TeamMember } from '../models/Team.js';
 import { MatchResult } from '../models/Match.js';
 import { isDatabaseConnected } from '../config/db.js';
+import {
+  ensureDominationSeriesEvent,
+  getEventTeamCards,
+} from '../services/dominationService.js';
 
 const router = Router();
 
 router.get('/teams', async (req, res, next) => {
   try {
     if (!isDatabaseConnected()) {
-      return res.json({ teams: [], dbConnected: false });
+      return res.json({ teams: [], teamsPublished: false, dbConnected: false });
     }
+
+    const event = await ensureDominationSeriesEvent();
+    let teams = await getEventTeamCards(event._id, { includeUnpublished: false });
 
     const { search } = req.query;
-    const filter = { isPublished: true };
     if (search) {
-      filter.$or = [
-        { name: { $regex: String(search), $options: 'i' } },
-        { tag: { $regex: String(search), $options: 'i' } },
-      ];
+      const q = String(search).trim().toLowerCase();
+      teams = teams.filter(
+        (t) =>
+          (t.name || '').toLowerCase().includes(q) ||
+          (t.tag || '').toLowerCase().includes(q) ||
+          (t.leaderName || '').toLowerCase().includes(q)
+      );
     }
 
-    const teams = await Team.find(filter).sort({ groupNo: 1, seed: 1, createdAt: -1 }).limit(100).lean();
     return res.json({
-      teams: teams.map((t) => ({ ...t, id: t._id.toString(), isPublished: true })),
+      teams,
+      teamsPublished: teams.length > 0,
       dbConnected: true,
     });
   } catch (error) {

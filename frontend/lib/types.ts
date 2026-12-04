@@ -49,6 +49,7 @@ export interface TournamentEvent {
   teamsPublished?: boolean;
   poolsPublished?: boolean;
   leaderboardPublished?: boolean;
+  pollsPublished?: boolean;
   maxTeamsPerPool?: number;
   scoringConfig?: {
     killPoints?: number;

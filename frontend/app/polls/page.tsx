@@ -1,26 +1,93 @@
 'use client';
 
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { LockedPollView } from '@/components/LockedPollView';
+import { PollCard } from '@/components/PollCard';
 import { PageShell } from '@/components/PageShell';
 import { Scroll3DReveal } from '@/components/Scroll3D';
+import { apiFetch } from '@/lib/api';
+import { Poll } from '@/lib/types';
 
 export default function PollsPage() {
+  const [polls, setPolls] = useState<Poll[]>([]);
+  const [pollsPublished, setPollsPublished] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadPolls = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const res = await apiFetch<{
+        polls?: Poll[];
+        pollsPublished?: boolean;
+        dbConnected?: boolean;
+      }>('/polls');
+      if (res.dbConnected) {
+        const published = Boolean(res.pollsPublished);
+        setPollsPublished(published);
+        setPolls(published ? res.polls || [] : []);
+      }
+    } catch {
+      // keep current state on transient refresh error
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPolls();
+    const interval = setInterval(loadPolls, 15000);
+    const onFocusOrShow = () => {
+      if (!document.hidden) loadPolls();
+    };
+    window.addEventListener('focus', onFocusOrShow);
+    document.addEventListener('visibilitychange', onFocusOrShow);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrShow);
+      document.removeEventListener('visibilitychange', onFocusOrShow);
+    };
+  }, [loadPolls]);
+
   return (
     <PageShell>
       <div className="sp-container py-14">
         <Scroll3DReveal>
-          <span className="sp-eyebrow text-[#ffb020]">Community Polls</span>
-          <h1 className="font-heading mt-2 text-4xl text-[#f3dcdc] md:text-6xl">
-            COMMUNITY <span className="text-[var(--sp-red)]">POLLS</span>
-          </h1>
-          <p className="mt-2 max-w-xl text-sm text-[var(--sp-muted)]">
-            Predict match winners, vote for tournament MVPs, and shape upcoming events.
-          </p>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <span className="sp-eyebrow text-[#ffb020]">Community Polls</span>
+              <h1 className="font-heading mt-2 text-4xl text-[#f3dcdc] md:text-6xl">
+                COMMUNITY <span className="text-[var(--sp-red)]">POLLS</span>
+              </h1>
+              <p className="mt-2 max-w-xl text-sm text-[var(--sp-muted)]">
+                Predict match winners, vote for tournament MVPs, and shape upcoming events.
+              </p>
+            </div>
+
+            {pollsPublished && (
+              <button
+                type="button"
+                onClick={loadPolls}
+                disabled={refreshing}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.03] px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.16em] text-white/80 hover:border-[var(--sp-red)] hover:text-white disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+                Sync
+              </button>
+            )}
+          </div>
         </Scroll3DReveal>
 
         <Scroll3DReveal delay={0.08} className="mt-10">
-          <LockedPollView multiple />
+          {pollsPublished && polls.length > 0 ? (
+            <div className="grid gap-6 md:grid-cols-2">
+              {polls.map((poll) => (
+                <PollCard key={poll.id} poll={poll} />
+              ))}
+            </div>
+          ) : (
+            <LockedPollView multiple />
+          )}
         </Scroll3DReveal>
       </div>
     </PageShell>

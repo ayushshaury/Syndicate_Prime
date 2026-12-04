@@ -74,9 +74,17 @@ router.get('/events/:slug', async (req, res, next) => {
     const publishedTeams = await getEventTeamCards(eventDoc._id, {
       includeUnpublished: false,
     });
-    const pools = eventDoc.poolsPublished
-      ? groupTeamCardsIntoPools(publishedTeams, { finalsSlots: 12 })
-      : [];
+    let pools = [];
+    if (eventDoc.poolsPublished) {
+      const poolSourceTeams =
+        publishedTeams.length > 0
+          ? publishedTeams
+          : (await getEventTeamCards(eventDoc._id, { includeUnpublished: true })).map((t) => ({
+              ...t,
+              roster: [],
+            }));
+      pools = groupTeamCardsIntoPools(poolSourceTeams, { finalsSlots: 12 });
+    }
 
     return res.json({
       dbConnected: true,

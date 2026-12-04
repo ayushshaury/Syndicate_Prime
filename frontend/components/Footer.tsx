@@ -79,6 +79,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/pools" className="transition-colors hover:text-white">
+                  Qualifier Pools
+                </Link>
+              </li>
+              <li>
                 <Link href="/polls" className="transition-colors hover:text-white">
                   Community Polls
                 </Link>

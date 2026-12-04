@@ -465,6 +465,29 @@ router.post('/events/:eventId/leaderboard/publish', async (req, res, next) => {
   }
 });
 
+router.post('/events/:eventId/polls/publish', async (req, res, next) => {
+  try {
+    const event = await Event.findById(req.params.eventId);
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+
+    const { pollsPublished = true } = req.body;
+    event.pollsPublished = Boolean(pollsPublished);
+    await event.save();
+
+    await recordAudit({
+      actorId: req.user._id,
+      action: event.pollsPublished ? 'PUBLISH_EVENT_POLLS' : 'LOCK_EVENT_POLLS',
+      entity: 'Event',
+      entityId: event._id,
+      after: { pollsPublished: event.pollsPublished },
+    });
+
+    return res.json({ event: serializeEvent(event) });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post('/events/:eventId/leaderboard/recompute', async (req, res, next) => {
   try {
     const event = await Event.findById(req.params.eventId);

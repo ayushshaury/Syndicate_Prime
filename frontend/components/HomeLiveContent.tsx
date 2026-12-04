@@ -4,11 +4,12 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Calendar, Clock, Flame, ShieldAlert, Sparkles, Trophy, Users } from 'lucide-react';
+import { ArrowRight, Calendar, Clock, Crown, Flame, ShieldAlert, Sparkles, Trophy, Users } from 'lucide-react';
 import { LeaderboardTable } from '@/components/LeaderboardTable';
 import { LockedLeaderboardView } from '@/components/LockedLeaderboardView';
 import { LockedPollView } from '@/components/LockedPollView';
 import { LockedTeamsView } from '@/components/LockedTeamsView';
+import { PollCard } from '@/components/PollCard';
 import { TopThreePodium } from '@/components/TopThreePodium';
 import { apiFetch } from '@/lib/api';
 import {
@@ -18,7 +19,7 @@ import {
   DOMINATION_SERIES_SLUG,
   getUrgencyFillPercent,
 } from '@/lib/dominationSeries';
-import { LeaderboardRow, TournamentEvent } from '@/lib/types';
+import { LeaderboardRow, Poll, Team, TournamentEvent } from '@/lib/types';
 import { Scroll3DReveal, Tilt3DCard } from '@/components/Scroll3D';
 
 const MOCK_EVENT_SLUGS = new Set([
@@ -33,6 +34,9 @@ export function HomeLiveContent() {
   const [dbSynced, setDbSynced] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
   const [leaderboardPublished, setLeaderboardPublished] = useState(false);
+  const [publishedTeams, setPublishedTeams] = useState<Team[]>([]);
+  const [publishedPolls, setPublishedPolls] = useState<Poll[]>([]);
+  const [pollsPublished, setPollsPublished] = useState(false);
   const [liveEventTitle, setLiveEventTitle] = useState('');
   const [countdownText, setCountdownText] = useState('');
 
@@ -86,6 +90,20 @@ export function HomeLiveContent() {
             );
             setLeaderboardPublished(published);
             setLeaderboard(published ? (res.rows || []).slice(0, 5) : []);
+          }
+        }),
+        apiFetch<{ teams?: Team[]; dbConnected?: boolean }>('/teams').then((res) => {
+          if (active && res.dbConnected) {
+            setPublishedTeams(res.teams || []);
+          }
+        }),
+        apiFetch<{ polls?: Poll[]; pollsPublished?: boolean; dbConnected?: boolean }>(
+          '/polls'
+        ).then((res) => {
+          if (active && res.dbConnected) {
+            const published = Boolean(res.pollsPublished);
+            setPollsPublished(published);
+            setPublishedPolls(published ? res.polls || [] : []);
           }
         }),
       ]);
@@ -408,23 +426,79 @@ export function HomeLiveContent() {
         <div className="sp-container grid gap-12 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <Scroll3DReveal>
-              <span className="sp-eyebrow">Squads</span>
-              <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
-                Approved Teams
-              </h2>
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <span className="sp-eyebrow">Squads</span>
+                  <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
+                    Approved Teams
+                  </h2>
+                </div>
+                {publishedTeams.length > 0 && (
+                  <Link
+                    href="/teams"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.18em] text-[#ffb020] hover:text-white"
+                  >
+                    View All ({publishedTeams.length})
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                )}
+              </div>
             </Scroll3DReveal>
             <Scroll3DReveal delay={0.08} className="mt-8">
-              <LockedTeamsView compact />
+              {publishedTeams.length > 0 ? (
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  {publishedTeams.slice(0, 6).map((team) => (
+                    <Link
+                      key={team.id}
+                      href={`/teams/${team.slug}`}
+                      className="sp-card sp-bracket-tl flex items-center justify-between p-4"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="inline-flex h-10 w-12 shrink-0 items-center justify-center rounded border border-[var(--sp-red)]/40 bg-[#080607] font-numeric text-sm font-bold text-[var(--sp-red)]">
+                          {team.tag}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-white">{team.name}</p>
+                          <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-[#ffb020]">
+                            <Crown className="h-3 w-3 shrink-0" />
+                            <span>{team.leaderName || team.region || 'Verified Squad'}</span>
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowRight className="ml-2 h-4 w-4 shrink-0 text-[var(--sp-muted)]" />
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <LockedTeamsView compact />
+              )}
             </Scroll3DReveal>
           </div>
 
           <Scroll3DReveal delay={0.1} className="lg:col-span-5">
-            <span className="sp-eyebrow">Polls</span>
-            <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
-              Active Poll
-            </h2>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <span className="sp-eyebrow">Polls</span>
+                <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
+                  Active Poll
+                </h2>
+              </div>
+              {pollsPublished && publishedPolls.length > 0 && (
+                <Link
+                  href="/polls"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.18em] text-[#ffb020] hover:text-white"
+                >
+                  All Polls
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              )}
+            </div>
             <div className="mt-8">
-              <LockedPollView />
+              {pollsPublished && publishedPolls.length > 0 ? (
+                <PollCard poll={publishedPolls[0]} />
+              ) : (
+                <LockedPollView />
+              )}
             </div>
           </Scroll3DReveal>
         </div>

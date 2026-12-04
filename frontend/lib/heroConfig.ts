@@ -24,6 +24,7 @@ export const HERO_CONFIG = {
     { label: 'HOME', href: '/', active: true },
     { label: 'EVENTS', href: '/events' },
     { label: 'TEAMS', href: '/teams' },
+    { label: 'POOLS', href: '/pools' },
     { label: 'LEADERBOARD', href: '/leaderboard' },
     { label: 'POLLS', href: '/polls' },
     { label: 'REGISTER', href: DOMINATION_REGISTRATION_URL },

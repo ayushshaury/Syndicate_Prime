@@ -400,7 +400,7 @@ export function DominationSeriesBanner() {
                 { label: 'Schedule', href: `/events/${DOMINATION_SERIES_SLUG}#schedule`, icon: Calendar },
                 { label: 'Extreme Rules', href: `/events/${DOMINATION_SERIES_SLUG}#rules`, icon: ShieldAlert },
                 { label: 'Leaderboard', href: `/events/${DOMINATION_SERIES_SLUG}#leaderboard`, icon: BarChart3 },
-                { label: 'Qualifier Pools', href: `/events/${DOMINATION_SERIES_SLUG}#pools`, icon: Layers },
+                { label: 'Qualifier Pools', href: '/pools', icon: Layers },
               ].map((pill) => {
                 const Icon = pill.icon;
                 return (

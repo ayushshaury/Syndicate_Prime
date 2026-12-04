@@ -15,13 +15,23 @@ router.get('/polls', optionalAuth, async (req, res, next) => {
     }
 
     const { eventSlug } = req.query;
+    let pollsPublished = false;
     const pollFilter = {};
+
     if (eventSlug) {
       const event = await Event.findOne({ slug: String(eventSlug) }).lean();
-      if (!event) {
-        return res.json({ polls: [], dbConnected: true });
+      if (!event || !event.pollsPublished) {
+        return res.json({ polls: [], pollsPublished: false, dbConnected: true });
       }
+      pollsPublished = true;
       pollFilter.eventId = event._id;
+    } else {
+      const publishedEvents = await Event.find({ pollsPublished: true }).select('_id').lean();
+      if (publishedEvents.length === 0) {
+        return res.json({ polls: [], pollsPublished: false, dbConnected: true });
+      }
+      pollsPublished = true;
+      pollFilter.eventId = { $in: publishedEvents.map((e) => e._id) };
     }
 
     const polls = await Poll.find(pollFilter).sort({ pinned: -1, createdAt: -1 }).lean();
@@ -64,7 +74,7 @@ router.get('/polls', optionalAuth, async (req, res, next) => {
       };
     });
 
-    return res.json({ polls: formatted, dbConnected: true });
+    return res.json({ polls: formatted, pollsPublished, dbConnected: true });
   } catch (error) {
     next(error);
   }

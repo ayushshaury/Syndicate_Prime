@@ -14,7 +14,6 @@ import {
   Download,
   Flame,
   Layers,
-  Lock,
   MapPin,
   RefreshCw,
   Search,
@@ -45,6 +44,7 @@ import { StatusBadge } from './StatusBadge';
 import { LiveCountdown } from './LiveCountdown';
 import { LeaderboardTable } from './LeaderboardTable';
 import { LockedLeaderboardView } from './LockedLeaderboardView';
+import { LockedPoolsView } from './LockedPoolsView';
 import { LockedTeamsView } from './LockedTeamsView';
 import { TopThreePodium } from './TopThreePodium';
 import { Tilt3DCard } from './Scroll3D';
@@ -1060,15 +1060,8 @@ export function DominationSeriesHub() {
             )}
 
             {dbConnected && pools.length === 0 ? (
-              <div className="sp-hud-glass ds-reveal-card mt-8 p-10 text-center">
-                <Lock className="mx-auto h-7 w-7 text-[#ffb020]" />
-                <h3 className="font-heading mt-3 text-xl text-white">
-                  QUALIFIER POOLS AWAITING PUBLICATION
-                </h3>
-                <p className="mx-auto mt-2 max-w-xl text-sm text-[var(--sp-muted)]">
-                  Group pools depend on verified squad registrations and will appear here as soon as
-                  tournament admins finalize and publish the draw.
-                </p>
+              <div className="ds-reveal-card mt-8">
+                <LockedPoolsView />
               </div>
             ) : (
               <div className="mt-8 grid gap-6 md:grid-cols-2">

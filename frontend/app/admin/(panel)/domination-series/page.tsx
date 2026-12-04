@@ -248,6 +248,26 @@ export default function DominationSeriesAdminPage() {
     }
   };
 
+  const togglePollsPublish = async () => {
+    if (!event) return;
+    setBusyAction(true);
+    try {
+      const next = !event.pollsPublished;
+      await apiFetch(`/admin/events/${event.id}/polls/publish`, {
+        method: 'POST',
+        body: JSON.stringify({ pollsPublished: next }),
+      });
+      await loadWorkspace();
+      setStatusFeedback(
+        next
+          ? 'Event polls published live across /polls and home page.'
+          : 'Public polls locked behind the Bloodbath overlay.'
+      );
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!event) return;
@@ -518,6 +538,20 @@ export default function DominationSeriesAdminPage() {
             >
               {event?.leaderboardPublished ? <Eye className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
               {event?.leaderboardPublished ? 'Leaderboard Live' : 'Publish Leaderboard'}
+            </button>
+
+            <button
+              type="button"
+              disabled={busyAction}
+              onClick={togglePollsPublish}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider transition-colors disabled:opacity-40 ${
+                event?.pollsPublished
+                  ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'border-white/15 bg-[#080607]/85 text-[#ffb020] hover:border-[var(--sp-red)]'
+              }`}
+            >
+              {event?.pollsPublished ? <Eye className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+              {event?.pollsPublished ? 'Polls Live' : 'Publish Polls'}
             </button>
 
             <Link
@@ -1233,7 +1267,32 @@ export default function DominationSeriesAdminPage() {
 
       {/* TAB 6: EVENT POLLS */}
       {activeTab === 'polls' && (
-        <div className="grid gap-5 lg:grid-cols-12">
+        <div className="space-y-4">
+          <div className="sp-hud-glass flex flex-wrap items-center justify-between gap-3 p-4">
+            <div>
+              <p className="font-heading text-sm text-white">Public Poll Visibility</p>
+              <p className="text-xs text-[var(--sp-muted)]">
+                {event?.pollsPublished
+                  ? 'Polls are currently live and visible on /polls and the Home page.'
+                  : 'Polls are currently locked behind the horror seal across public pages.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={busyAction}
+              onClick={togglePollsPublish}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors disabled:opacity-40 ${
+                event?.pollsPublished
+                  ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'sp-clay-pill'
+              }`}
+            >
+              {event?.pollsPublished ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              {event?.pollsPublished ? 'Unpublish Polls' : 'Publish Polls Live'}
+            </button>
+          </div>
+
+          <div className="grid gap-5 lg:grid-cols-12">
           <form onSubmit={handleCreatePoll} className="sp-hud-glass space-y-4 p-5 lg:col-span-5">
             <div className="border-b border-white/10 pb-3">
               <h2 className="font-heading text-base text-white">Create Event Poll</h2>
@@ -1326,6 +1385,7 @@ export default function DominationSeriesAdminPage() {
                 No polls attached to Domination Series yet.
               </div>
             )}
+          </div>
           </div>
         </div>
       )}
