@@ -8,7 +8,9 @@ import { poolLabelFromGroupNo } from './dominationService.js';
 const IGNORE_HEADER_PATTERNS = [
   /timestamp/,
   /student\s*id/,
-  /roll\s*no/,
+  /roll\s*(no|num|number)/,
+  /id\s*card/,
+  /library\s*card/,
   /enrollment/,
   /college/,
   /branch/,
@@ -72,9 +74,14 @@ function isUidHeader(c) {
   return /\b(uid|ff id|ffid|free fire id|freefire id|game id|player id|character id)\b/.test(c) || c === 'id';
 }
 
-function isNameHeader(c) {
+function isIgnHeader(c) {
   if (isIgnoredHeader(c) || isUidHeader(c)) return false;
-  return /\b(player|member|teammate|ign|in game name|name)\b/.test(c);
+  return /\b(ign|in\s*game\s*name|ingame\s*name|game\s*name)\b/.test(c);
+}
+
+function isNameHeader(c) {
+  if (isIgnoredHeader(c) || isUidHeader(c) || isIgnHeader(c)) return false;
+  return /\b(player|member|teammate|name)\b/.test(c);
 }
 
 /**
@@ -88,11 +95,12 @@ function detectColumnsByIndex(headers) {
   let teamNameIdx = -1;
   let teamTagIdx = -1;
   let leaderNameIdx = -1;
+  let leaderIgnIdx = -1;
   let leaderUidIdx = -1;
 
-  // 1. Identify Team Name, Tag, Team Leader Name & optional Leader UID
+  // 1. Identify Team Name, Tag, Team Leader Name, Leader IGN & optional Leader UID
   cleaned.forEach((c, idx) => {
-    if (!c) return;
+    if (!c || isIgnoredHeader(c)) return;
     if (teamNameIdx === -1 && /(team|squad|clan)\s*(name)?$/.test(c) && !c.includes('leader') && !c.includes('tag')) {
       teamNameIdx = idx;
       usedIndices.add(idx);
@@ -106,7 +114,10 @@ function detectColumnsByIndex(headers) {
       if (isUidHeader(c) && leaderUidIdx === -1) {
         leaderUidIdx = idx;
         usedIndices.add(idx);
-      } else if (leaderNameIdx === -1) {
+      } else if (isIgnHeader(c) && leaderIgnIdx === -1) {
+        leaderIgnIdx = idx;
+        usedIndices.add(idx);
+      } else if (!isIgnHeader(c) && leaderNameIdx === -1) {
         leaderNameIdx = idx;
         usedIndices.add(idx);
       }
@@ -126,7 +137,7 @@ function detectColumnsByIndex(headers) {
   // 2. Try numbered / ordinal player slots (1..4)
   const slots = new Map();
   for (let i = 1; i <= 4; i += 1) {
-    slots.set(i, { index: i, ignIdx: -1, uidIdx: -1 });
+    slots.set(i, { index: i, ignIdx: -1, realNameIdx: -1, uidIdx: -1 });
   }
 
   cleaned.forEach((c, idx) => {
@@ -138,17 +149,21 @@ function detectColumnsByIndex(headers) {
     if (isUidHeader(c) && slot.uidIdx === -1) {
       slot.uidIdx = idx;
       usedIndices.add(idx);
-    } else if ((isNameHeader(c) || c.includes(`p${slotNo}`) || c.includes(`member ${slotNo}`)) && slot.ignIdx === -1) {
+    } else if (isIgnHeader(c) && slot.ignIdx === -1) {
       slot.ignIdx = idx;
+      usedIndices.add(idx);
+    } else if ((isNameHeader(c) || c.includes(`p${slotNo}`) || c.includes(`member ${slotNo}`)) && slot.realNameIdx === -1) {
+      slot.realNameIdx = idx;
       usedIndices.add(idx);
     }
   });
 
-  // Pair adjacent unnumbered UID columns immediately following numbered IGN columns (e.g. "Player 1 Name", "UID", "Player 2 Name", "UID")
+  // Pair adjacent unnumbered UID columns immediately following numbered IGN/Name columns
   for (let i = 1; i <= 4; i += 1) {
     const slot = slots.get(i);
-    if (slot.ignIdx !== -1 && slot.uidIdx === -1) {
-      const nextIdx = slot.ignIdx + 1;
+    const anchorIdx = slot.ignIdx !== -1 ? slot.ignIdx : slot.realNameIdx;
+    if (anchorIdx !== -1 && slot.uidIdx === -1) {
+      const nextIdx = anchorIdx + 1;
       if (nextIdx < cleaned.length && !usedIndices.has(nextIdx) && isUidHeader(cleaned[nextIdx])) {
         slot.uidIdx = nextIdx;
         usedIndices.add(nextIdx);
@@ -156,16 +171,21 @@ function detectColumnsByIndex(headers) {
     }
   }
 
-  let playerSlots = Array.from(slots.values()).filter((s) => s.ignIdx !== -1 || s.uidIdx !== -1);
+  let playerSlots = Array.from(slots.values()).filter(
+    (s) => s.ignIdx !== -1 || s.realNameIdx !== -1 || s.uidIdx !== -1
+  );
 
   // If Leader has a UID and Player 1 slot was omitted (Form starts directly with Leader + Player 2..4)
   if (
-    leaderNameIdx !== -1 &&
+    (leaderNameIdx !== -1 || leaderIgnIdx !== -1) &&
     leaderUidIdx !== -1 &&
     !playerSlots.some((s) => s.index === 1) &&
     playerSlots.length <= 3
   ) {
-    playerSlots = [{ index: 1, ignIdx: leaderNameIdx, uidIdx: leaderUidIdx }, ...playerSlots];
+    playerSlots = [
+      { index: 1, ignIdx: leaderIgnIdx, realNameIdx: leaderNameIdx, uidIdx: leaderUidIdx },
+      ...playerSlots,
+    ];
   }
 
   // 3. Fallback positional pairing if sheet has unnumbered repeated columns: IGN/Name, UID pairs
@@ -237,7 +257,7 @@ function cleanUid(val) {
 }
 
 export function parseExcelBuffer(buffer, { teamsPerPool = 12 } = {}) {
-  const workbook = XLSX.read(buffer, { type: 'buffer' });
+  const workbook = XLSX.read(buffer, { type: 'buffer', codepage: 65001 });
   const sheetName = workbook.SheetNames[0];
   if (!sheetName) {
     const err = new Error('Uploaded file contains no worksheets.');
@@ -286,11 +306,15 @@ export function parseExcelBuffer(buffer, { teamsPerPool = 12 } = {}) {
         const players = [];
         for (let i = 0; i < mapping.playerSlots.length; i += 1) {
           const slot = mapping.playerSlots[i];
-          const ign = cellStr(row, slot.ignIdx);
+          const rawIgn = cellStr(row, slot.ignIdx);
+          const rawReal = cellStr(row, slot.realNameIdx);
+          const validIgn = rawIgn && !/^n\/?a$/i.test(rawIgn) ? rawIgn : '';
+          const validReal = rawReal && !/^n\/?a$/i.test(rawReal) ? rawReal : '';
           const ffUid = cleanUid(cellStr(row, slot.uidIdx));
-          if (ign || ffUid) {
+          if (validIgn || validReal || ffUid) {
             players.push({
-              ign: ign || `${teamTag}_P${i + 1}`,
+              ign: validIgn || validReal || `${teamTag}_P${i + 1}`,
+              realName: validReal || '',
               ffUid,
               role: i === 0 ? 'IGL' : 'Flex',
               isSub: false,
@@ -403,7 +427,12 @@ export function parseExcelBuffer(buffer, { teamsPerPool = 12 } = {}) {
       leaderNameColumn: mapping.leaderNameIdx >= 0 ? headers[mapping.leaderNameIdx] : null,
       memberColumns: mapping.playerSlots.map((s) => ({
         memberNo: s.index,
-        nameColumn: s.ignIdx >= 0 ? headers[s.ignIdx] : null,
+        nameColumn:
+          s.ignIdx >= 0
+            ? headers[s.ignIdx]
+            : s.realNameIdx >= 0
+            ? headers[s.realNameIdx]
+            : null,
         uidColumn: s.uidIdx >= 0 ? headers[s.uidIdx] : null,
       })),
     },
@@ -486,14 +515,17 @@ export async function commitImportedTeams({
       const role = p.role || (pIdx === 0 ? 'IGL' : 'Flex');
 
       let player = await Player.findOne({ ffUid });
+      const realName = String(p.realName || '').trim();
       if (!player) {
         player = await Player.create({
           ffUid,
           ign,
+          realName,
           role,
         });
       } else {
         player.ign = ign;
+        if (realName) player.realName = realName;
         player.role = role;
         await player.save();
       }

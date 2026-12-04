@@ -152,7 +152,7 @@ export async function getEventTeamCards(eventId, { includeUnpublished = false } 
 
   const teamIds = visibleRegs.map((r) => r.teamId._id);
   const members = await TeamMember.find({ teamId: { $in: teamIds } })
-    .populate('playerId', 'ign ffUid role totalKills totalDamage matchesPlayed')
+    .populate('playerId', 'ign realName ffUid role totalKills totalDamage matchesPlayed')
     .lean();
 
   const rosterMap = new Map();
@@ -163,6 +163,7 @@ export async function getEventTeamCards(eventId, { includeUnpublished = false } 
     rosterMap.get(tid).push({
       id: m.playerId._id.toString(),
       ign: m.playerId.ign,
+      realName: m.playerId.realName || '',
       ffUid: m.playerId.ffUid,
       role: m.role || m.playerId.role || 'Flex',
       isSub: Boolean(m.isSub),

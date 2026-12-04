@@ -39,11 +39,21 @@ PaddleOCR = None  # type: ignore
 
 
 _LEET_MAP = str.maketrans({"@": "a", "$": "s", "4": "a", "3": "e", "1": "i", "0": "o", "5": "s", "7": "t"})
+_FANCY_CHAR_MAP = str.maketrans(
+    {
+        "ᴀ": "a", "ʙ": "b", "ᴄ": "c", "ᴅ": "d", "ᴇ": "e", "ꜰ": "f",
+        "ɢ": "g", "ʜ": "h", "ɪ": "i", "ᴊ": "j", "ᴋ": "k", "ʟ": "l",
+        "ᴍ": "m", "ɴ": "n", "ᴏ": "o", "ᴘ": "p", "ʀ": "r", "ꜱ": "s",
+        "ᴛ": "t", "ᴜ": "u", "ᴠ": "v", "ᴡ": "w", "ʏ": "y", "ᴢ": "z",
+        "ø": "o", "Ø": "o", "ł": "l", "Ł": "l", "đ": "d", "Đ": "d",
+    }
+)
 _SEMANTIC_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 
 
 def normalize_text(value: str = "") -> str:
-    decomposed = unicodedata.normalize("NFKD", str(value or ""))
+    mapped = str(value or "").translate(_FANCY_CHAR_MAP)
+    decomposed = unicodedata.normalize("NFKD", mapped)
     stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
     return re.sub(r"[^a-z0-9]", "", stripped.lower())
 
@@ -714,6 +724,34 @@ def extract_scoreboard(
     for cand in candidate_rows:
         cand["kills"] = max(0, int(cand["kills"] or 0))
 
+    # Re-read any weak/garbled IGN cells (e.g. "$3000" or <3 letters) with a focused 2.5x crop
+    x_name = headers.get("x_name")
+    x_rating = headers.get("x_rating")
+    if not _is_low_ram_container() and (x_name is not None or x_rating is not None):
+        weak_idx = [
+            i
+            for i, c in enumerate(candidate_rows)
+            if len(re.sub(r"[^A-Za-z]", "", str(c.get("ign") or ""))) < 3
+        ]
+        if weak_idx:
+            nx1 = int((x_rating + img_w * 0.045) if x_rating is not None else (x_name - img_w * 0.09))
+            nx2 = int((x_kills - img_w * 0.025) if x_kills is not None else (nx1 + img_w * 0.19))
+            if nx2 - nx1 > 20:
+                name_boxes = [
+                    (
+                        nx1,
+                        int(candidate_rows[i]["yc"] - max(12, img_h * 0.026)),
+                        nx2,
+                        int(candidate_rows[i]["yc"] + max(12, img_h * 0.026)),
+                    )
+                    for i in weak_idx
+                ]
+                rec_names = _recognize_digit_batch(ocr, im_rgb, name_boxes)
+                for idx_pos, txt in zip(weak_idx, rec_names):
+                    clean_txt = str(txt or "").strip()
+                    if len(re.sub(r"[^A-Za-z]", "", clean_txt)) >= 3:
+                        candidate_rows[idx_pos]["ign"] = clean_txt
+
     # Semantic (all-MiniLM-L6-v2) + NFKD/Leet lexical matching against predefined roster
     roster_igns = [str(m.get("ign") or "") for m in roster]
     detected_igns = [str(c.get("ign") or "") for c in candidate_rows]
@@ -838,6 +876,10 @@ def extract_scoreboard(
 
 
 def run_worker_loop(lang: str = "en") -> None:
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ocr = create_ocr_engine(lang=lang)
     embedder = create_semantic_embedder()
     sys.stdout.write(json.dumps({"ready": True, "engine": "PaddleOCR-ONNX", "semantic": embedder is not None}) + "\n")
@@ -858,9 +900,9 @@ def run_worker_loop(lang: str = "en") -> None:
             image_path = payload["imagePath"]
             roster = payload.get("roster") or []
             result = extract_scoreboard(ocr, image_path, roster=roster, embedder=embedder)
-            sys.stdout.write(json.dumps({"id": req_id, "ok": True, "data": result}) + "\n")
+            sys.stdout.write(json.dumps({"id": req_id, "ok": True, "data": result}, ensure_ascii=True) + "\n")
         except Exception as exc:  # noqa: BLE001
-            sys.stdout.write(json.dumps({"id": req_id, "ok": False, "error": str(exc)}) + "\n")
+            sys.stdout.write(json.dumps({"id": req_id, "ok": False, "error": str(exc)}, ensure_ascii=True) + "\n")
         sys.stdout.flush()
 
 

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Lock, Plus, Search } from 'lucide-react';
+import { Lock, Plus, Search, Trash2 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { Team } from '@/lib/types';
 import { AdminTeamCard } from '@/components/admin/AdminTeamCard';
@@ -18,6 +18,7 @@ export default function AdminTeamsPage() {
   const [groupNo, setGroupNo] = useState(1);
   const [leaderName, setLeaderName] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
 
   const load = () => {
     apiFetch<{ teams: Team[] }>('/admin/teams')
@@ -28,6 +29,25 @@ export default function AdminTeamsPage() {
   useEffect(() => {
     load();
   }, []);
+
+  const handleDeleteAllTeams = async () => {
+    if (teams.length === 0) return;
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(
+        `Delete ALL ${teams.length} teams from Teams Vault? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    setDeletingAll(true);
+    try {
+      await apiFetch('/admin/teams', { method: 'DELETE' });
+      load();
+    } finally {
+      setDeletingAll(false);
+    }
+  };
 
   const handleManualCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,7 +109,18 @@ export default function AdminTeamsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {teams.length > 0 && (
+            <button
+              type="button"
+              disabled={deletingAll}
+              onClick={handleDeleteAllTeams}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--sp-red)]/50 bg-[var(--sp-red)]/15 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#ff6b7f] transition-colors hover:border-[var(--sp-red)] hover:bg-[var(--sp-red)]/25 hover:text-white disabled:opacity-40"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              {deletingAll ? 'Deleting...' : `Delete All (${teams.length})`}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowAddForm((s) => !s)}

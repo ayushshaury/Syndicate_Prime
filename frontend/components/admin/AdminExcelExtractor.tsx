@@ -16,6 +16,7 @@ import { apiFetch } from '@/lib/api';
 
 interface ParsedPlayer {
   ign: string;
+  realName?: string;
   ffUid: string;
   role: 'IGL' | 'Rusher' | 'Support' | 'Sniper' | 'Flex';
   isSub?: boolean;

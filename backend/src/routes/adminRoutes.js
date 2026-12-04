@@ -1357,6 +1357,97 @@ router.patch('/teams/:teamId', async (req, res, next) => {
   }
 });
 
+router.delete('/teams', async (req, res, next) => {
+  try {
+    const { eventId } = req.query;
+
+    if (eventId) {
+      const [regs, eventMatchIds] = await Promise.all([
+        Registration.find({ eventId }).select('teamId').lean(),
+        Match.find({ eventId }).distinct('_id'),
+      ]);
+      const teamIds = regs.map((r) => r.teamId).filter(Boolean);
+
+      const affectedResults =
+        eventMatchIds.length > 0
+          ? await MatchResult.find({ matchId: { $in: eventMatchIds } })
+              .select('playerStats')
+              .lean()
+          : [];
+      const affectedPlayerIds = new Set();
+      for (const r of affectedResults) {
+        for (const ps of r.playerStats || []) {
+          if (ps.playerId) affectedPlayerIds.add(ps.playerId.toString());
+        }
+      }
+
+      await Promise.all([
+        Registration.deleteMany({ eventId }),
+        eventMatchIds.length > 0
+          ? MatchResult.deleteMany({ matchId: { $in: eventMatchIds } })
+          : Promise.resolve(),
+        Event.findByIdAndUpdate(eventId, { teamsPublished: false, poolsPublished: false }),
+      ]);
+
+      // Remove Team / TeamMember records that are not registered in any other event
+      for (const tid of teamIds) {
+        const stillUsed = await Registration.exists({ teamId: tid });
+        if (!stillUsed) {
+          await Promise.all([
+            TeamMember.deleteMany({ teamId: tid }),
+            Team.deleteOne({ _id: tid }),
+          ]);
+        }
+      }
+
+      if (affectedPlayerIds.size > 0) {
+        await recomputePlayerCareerStats(Array.from(affectedPlayerIds));
+      }
+      await recomputeAllEventScopes(eventId);
+
+      await recordAudit({
+        actorId: req.user._id,
+        action: 'DELETE_ALL_EVENT_TEAMS',
+        entity: 'Event',
+        entityId: eventId,
+        after: { deletedCount: teamIds.length },
+      });
+
+      return res.json({ deleted: true, deletedCount: teamIds.length });
+    }
+
+    const [allTeamIds, allEvents] = await Promise.all([
+      Team.find().distinct('_id'),
+      Event.find().distinct('_id'),
+    ]);
+
+    await Promise.all([
+      MatchResult.deleteMany({}),
+      Registration.deleteMany({}),
+      TeamMember.deleteMany({}),
+      Team.deleteMany({}),
+      Event.updateMany({}, { $set: { teamsPublished: false, poolsPublished: false } }),
+      Player.updateMany({}, { $set: { totalKills: 0, totalDamage: 0, matchesPlayed: 0 } }),
+    ]);
+
+    for (const eid of allEvents) {
+      await recomputeAllEventScopes(eid);
+    }
+
+    await recordAudit({
+      actorId: req.user._id,
+      action: 'DELETE_ALL_TEAMS',
+      entity: 'Team',
+      entityId: '',
+      after: { deletedCount: allTeamIds.length },
+    });
+
+    return res.json({ deleted: true, deletedCount: allTeamIds.length });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.delete('/teams/:teamId', async (req, res, next) => {
   try {
     const { eventId } = req.query;

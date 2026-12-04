@@ -34,6 +34,8 @@ function buildWorkerEnv() {
   return {
     ...process.env,
     ...(pyPathParts.length > 0 ? { PYTHONPATH: pyPathParts.join(path.delimiter) } : {}),
+    PYTHONUTF8: '1',
+    PYTHONIOENCODING: 'utf-8',
     PADDLE_PDX_CACHE_HOME: path.resolve(BACKEND_ROOT, '.paddlex'),
     DISABLE_MODEL_SOURCE_CHECK: 'True',
     PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: 'True',

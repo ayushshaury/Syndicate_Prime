@@ -139,7 +139,7 @@ export function Footer() {
               className="pl-0.5 text-lg font-bold italic leading-none tracking-[0.02em] text-white sm:text-[20px]"
               style={{ fontFamily: 'var(--font-signature)' }}
             >
-              Rehan
+              Shaurya
             </span>
           </p>
 

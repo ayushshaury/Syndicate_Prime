@@ -13,6 +13,7 @@ import { LeaderboardRow } from '@/lib/types';
 interface TopPlayer {
   playerId: string;
   ign: string;
+  realName?: string;
   teamName: string;
   teamTag: string;
   teamSlug: string;
@@ -189,6 +190,9 @@ export default function LeaderboardPage() {
                         </span>
                       </div>
                       <p className="mt-2 truncate font-bold text-white">{p.ign}</p>
+                      {p.realName && p.realName.toLowerCase() !== p.ign.toLowerCase() && (
+                        <p className="truncate text-[11px] text-[var(--sp-muted)]">{p.realName}</p>
+                      )}
                       <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2 font-numeric text-xs">
                         <span className="font-bold text-[var(--sp-red)]">{p.kills} Kills</span>
                         <span className="text-[var(--sp-muted)]">{p.damage} DMG</span>

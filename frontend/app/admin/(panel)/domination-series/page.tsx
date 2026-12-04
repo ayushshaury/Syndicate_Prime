@@ -38,6 +38,7 @@ import { AdminMatchScanner } from '@/components/admin/AdminMatchScanner';
 interface TopPlayer {
   playerId: string;
   ign: string;
+  realName?: string;
   teamName: string;
   teamTag: string;
   kills: number;
@@ -220,6 +221,30 @@ export default function DominationSeriesAdminPage() {
     }
   };
 
+  const handleDeleteAllTeams = async () => {
+    if (!event || teams.length === 0) return;
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(
+        `Delete ALL ${teams.length} teams from "${event.title}"? This will also clear their match scores and leaderboard standings.`
+      )
+    ) {
+      return;
+    }
+    setBusyAction(true);
+    setStatusFeedback('');
+    try {
+      await apiFetch(`/admin/teams?eventId=${event.id}`, {
+        method: 'DELETE',
+      });
+      await loadWorkspace();
+      setStatusFeedback('Deleted all teams and synced pools & leaderboard.');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+
   const togglePoolsPublish = async () => {
     if (!event) return;
     setBusyAction(true);
@@ -238,6 +263,7 @@ export default function DominationSeriesAdminPage() {
       setBusyAction(false);
     }
   };
+
 
   const toggleLeaderboardPublish = async () => {
     if (!event) return;
@@ -260,6 +286,7 @@ export default function DominationSeriesAdminPage() {
     }
   };
 
+
   const togglePollsPublish = async () => {
     if (!event) return;
     setBusyAction(true);
@@ -279,6 +306,7 @@ export default function DominationSeriesAdminPage() {
       setBusyAction(false);
     }
   };
+
 
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -314,6 +342,7 @@ export default function DominationSeriesAdminPage() {
     }
   };
 
+
   const handleRecomputeLeaderboard = async () => {
     if (!event) return;
     setBusyAction(true);
@@ -327,6 +356,7 @@ export default function DominationSeriesAdminPage() {
       setBusyAction(false);
     }
   };
+
 
   const handleManualSync = async (source = 'Platform') => {
     if (!event) return;
@@ -344,6 +374,7 @@ export default function DominationSeriesAdminPage() {
       setBusyAction(false);
     }
   };
+
 
   const handleCreatePoll = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -376,6 +407,7 @@ export default function DominationSeriesAdminPage() {
     }
   };
 
+
   const handleGenerateTeamPoll = async () => {
     if (!event || teams.length < 2) return;
     setBusyAction(true);
@@ -398,6 +430,7 @@ export default function DominationSeriesAdminPage() {
       setBusyAction(false);
     }
   };
+
 
   const handleCreateManualTeam = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -460,6 +493,7 @@ export default function DominationSeriesAdminPage() {
     }
   };
 
+
   const togglePollClose = async (poll: AdminPoll) => {
     setBusyAction(true);
     try {
@@ -472,6 +506,7 @@ export default function DominationSeriesAdminPage() {
       setBusyAction(false);
     }
   };
+
 
   const handleDeletePoll = async (pollId: string, question: string) => {
     if (
@@ -495,6 +530,7 @@ export default function DominationSeriesAdminPage() {
       setBusyAction(false);
     }
   };
+
 
   const startEditPoll = (poll: AdminPoll) => {
     setEditingPollId(poll.id);
@@ -533,6 +569,7 @@ export default function DominationSeriesAdminPage() {
       setBusyAction(false);
     }
   };
+
 
   const currentLbRows = useMemo(() => {
     const base =
@@ -870,6 +907,18 @@ export default function DominationSeriesAdminPage() {
                 <RefreshCw className={`h-3.5 w-3.5 ${busyAction ? 'animate-spin' : ''}`} />
                 Sync Teams
               </button>
+
+              {teams.length > 0 && (
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={handleDeleteAllTeams}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--sp-red)]/50 bg-[var(--sp-red)]/15 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#ff6b7f] transition-colors hover:border-[var(--sp-red)] hover:bg-[var(--sp-red)]/25 hover:text-white disabled:opacity-40"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete All ({teams.length})
+                </button>
+              )}
             </div>
           </div>
 
@@ -1265,6 +1314,9 @@ export default function DominationSeriesAdminPage() {
                       <span className="font-numeric text-[var(--sp-muted)]">[{p.teamTag}]</span>
                     </div>
                     <p className="mt-1.5 truncate font-semibold text-white">{p.ign}</p>
+                    {p.realName && p.realName.toLowerCase() !== p.ign.toLowerCase() && (
+                      <p className="truncate text-[10px] text-[var(--sp-muted)]">{p.realName}</p>
+                    )}
                     <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 font-numeric text-xs">
                       <span className="font-bold text-[var(--sp-red)]">{p.kills} K</span>
                       <span className="text-[var(--sp-muted)]">{p.damage} DMG</span>

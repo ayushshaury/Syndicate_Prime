@@ -233,9 +233,27 @@ export async function computeEventTopPlayers(eventId, scope = 'overall', limit =
     }
   }
 
-  return Array.from(playerAgg.values())
+  const ranked = Array.from(playerAgg.values())
     .sort((a, b) => (b.kills !== a.kills ? b.kills - a.kills : b.damage - a.damage))
     .slice(0, limit);
+
+  const objectIds = ranked
+    .map((p) => p.playerId)
+    .filter((id) => typeof id === 'string' && /^[0-9a-fA-F]{24}$/.test(id));
+  const playerDocs =
+    objectIds.length > 0
+      ? await Player.find({ _id: { $in: objectIds } }).select('realName ign').lean()
+      : [];
+  const playerMap = new Map(playerDocs.map((doc) => [doc._id.toString(), doc]));
+
+  return ranked.map((entry) => {
+    const doc = playerMap.get(entry.playerId);
+    return {
+      ...entry,
+      ign: doc?.ign || entry.ign,
+      realName: doc?.realName || '',
+    };
+  });
 }
 
 export async function recomputeAllEventScopes(eventId) {

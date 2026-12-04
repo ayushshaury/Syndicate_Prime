@@ -77,9 +77,11 @@ export function LeaderboardTable({
               <th className="w-16 px-4 py-3.5">Rank</th>
               <th className="px-4 py-3.5">Squad</th>
               {!compact && <th className="px-4 py-3.5 text-right">Matches</th>}
+              <th className="px-4 py-3.5 text-right">M1 Place</th>
               <th className="px-4 py-3.5 text-right">Booyah</th>
               <th className="px-4 py-3.5 text-right">Place Pts</th>
               <th className="px-4 py-3.5 text-right">Kills</th>
+              <th className="px-4 py-3.5 text-right">Damage</th>
               <th className="px-4 py-3.5 text-right">Total</th>
               <th className="w-10 px-3 py-3.5" />
             </tr>
@@ -88,6 +90,12 @@ export function LeaderboardTable({
             {filtered.map((row) => {
               const isTop3 = row.rank <= 3;
               const isExpanded = expandedId === row.teamId;
+              const match1 =
+                row.matchHistory?.find((m) => m.matchNo === 1) ?? row.matchHistory?.[0];
+              const teamDamage =
+                row.totalDamage ??
+                row.matchHistory?.reduce((sum, m) => sum + (m.damage || 0), 0) ??
+                0;
               const breakdown = isExpanded
                 ? row.matchHistory && row.matchHistory.length > 0
                   ? row.matchHistory
@@ -132,6 +140,9 @@ export function LeaderboardTable({
                         {row.matchesPlayed}
                       </td>
                     )}
+                    <td className="font-numeric px-4 py-3.5 text-right font-semibold text-[#ffb020]">
+                      {match1?.placement ? `#${match1.placement}` : '—'}
+                    </td>
                     <td className="font-numeric px-4 py-3.5 text-right font-semibold text-white">
                       {row.booyahs}
                     </td>
@@ -140,6 +151,9 @@ export function LeaderboardTable({
                     </td>
                     <td className="font-numeric px-4 py-3.5 text-right text-white">
                       {row.kills}
+                    </td>
+                    <td className="font-numeric px-4 py-3.5 text-right text-[var(--sp-muted)]">
+                      {teamDamage}
                     </td>
                     <td className="font-numeric px-4 py-3.5 text-right text-base font-bold text-[var(--sp-red)]">
                       {row.totalPoints}
@@ -155,7 +169,7 @@ export function LeaderboardTable({
 
                   {isExpanded && (
                     <tr className="bg-[var(--sp-black)]/80">
-                      <td colSpan={compact ? 7 : 8} className="px-6 py-4">
+                      <td colSpan={compact ? 9 : 10} className="px-6 py-4">
                         <div className="grid gap-2 sm:grid-cols-4">
                           {breakdown.map((m, idx) => (
                             <div
