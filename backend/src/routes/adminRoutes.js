@@ -488,6 +488,51 @@ router.post('/events/:eventId/polls/publish', async (req, res, next) => {
   }
 });
 
+router.post('/events/:eventId/sync', async (req, res, next) => {
+  try {
+    const event = await Event.findById(req.params.eventId);
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+
+    const regs = await Registration.find({ eventId: event._id }).select('teamId').lean();
+    const eventTeamIds = regs.map((r) => r.teamId).filter(Boolean);
+    const publishedCount = await Team.countDocuments({
+      _id: { $in: eventTeamIds },
+      isPublished: true,
+    });
+
+    event.teamsPublished = publishedCount > 0;
+    await event.save();
+
+    await Promise.all([
+      recomputeEventLeaderboard(event._id, 'overall'),
+      recomputeEventLeaderboard(event._id, 'day-1'),
+      recomputeEventLeaderboard(event._id, 'day-2'),
+    ]);
+
+    await recordAudit({
+      actorId: req.user._id,
+      action: 'MANUAL_SYNC_EVENT',
+      entity: 'Event',
+      entityId: event._id,
+      after: {
+        teamsPublished: event.teamsPublished,
+        poolsPublished: event.poolsPublished,
+        leaderboardPublished: event.leaderboardPublished,
+        pollsPublished: event.pollsPublished,
+        publishedCount,
+      },
+    });
+
+    return res.json({
+      event: serializeEvent(event),
+      publishedCount,
+      syncedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post('/events/:eventId/leaderboard/recompute', async (req, res, next) => {
   try {
     const event = await Event.findById(req.params.eventId);

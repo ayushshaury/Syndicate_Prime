@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   CheckCircle2,
@@ -123,27 +123,33 @@ export default function DominationSeriesAdminPage() {
   // Poll creation state
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptionsText, setPollOptionsText] = useState('');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
+  const cfgInitializedRef = useRef(false);
 
-  const loadWorkspace = useCallback(async () => {
+  const loadWorkspace = useCallback(async (syncConfigFields = false) => {
     try {
       const data = await apiFetch<WorkspaceResponse>(
         '/admin/events/by-slug/domination-series-extreme-rules/workspace'
       );
       setWorkspace(data);
+      setLastSyncedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
       if ((data.teams || []).length === 0) {
         setShowImporter(true);
       }
-      const ev = data.event;
-      setCfgTitle(ev.title || '');
-      setCfgSubtitle(ev.subtitle || '');
-      setCfgStatus(ev.status || 'registration_open');
-      setCfgPrizePool(ev.prizePool || '');
-      setCfgSlots(ev.slots || 48);
-      setCfgRegistrationUrl(ev.registrationUrl || '');
-      setCfgStreamUrl(ev.streamUrl || '');
-      setCfgMaps((ev.maps || ['Bermuda', 'Purgatory']).join(', '));
-      setCfgKillPoints(ev.scoringConfig?.killPoints ?? 2);
-      setCfgRules(ev.rules || '');
+      if (!cfgInitializedRef.current || syncConfigFields) {
+        const ev = data.event;
+        setCfgTitle(ev.title || '');
+        setCfgSubtitle(ev.subtitle || '');
+        setCfgStatus(ev.status || 'registration_open');
+        setCfgPrizePool(ev.prizePool || '');
+        setCfgSlots(ev.slots || 48);
+        setCfgRegistrationUrl(ev.registrationUrl || '');
+        setCfgStreamUrl(ev.streamUrl || '');
+        setCfgMaps((ev.maps || ['Bermuda', 'Purgatory']).join(', '));
+        setCfgKillPoints(ev.scoringConfig?.killPoints ?? 2);
+        setCfgRules(ev.rules || '');
+        cfgInitializedRef.current = true;
+      }
     } finally {
       setLoading(false);
     }
@@ -311,6 +317,23 @@ export default function DominationSeriesAdminPage() {
       });
       await loadWorkspace();
       setStatusFeedback('Recalculated Overall, Day 1, and Day 2 standings.');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleManualSync = async (source = 'Platform') => {
+    if (!event) return;
+    setBusyAction(true);
+    setStatusFeedback('');
+    try {
+      await apiFetch(`/admin/events/${event.id}/sync`, {
+        method: 'POST',
+      });
+      await loadWorkspace(true);
+      setStatusFeedback(
+        `${source} manual sync completed — Teams, Pools, Leaderboard, and Polls are up to date.`
+      );
     } finally {
       setBusyAction(false);
     }
@@ -554,6 +577,21 @@ export default function DominationSeriesAdminPage() {
               {event?.pollsPublished ? 'Polls Live' : 'Publish Polls'}
             </button>
 
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-2 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+              Auto Sync{lastSyncedAt ? ` · ${lastSyncedAt}` : ''}
+            </span>
+
+            <button
+              type="button"
+              disabled={busyAction}
+              onClick={() => handleManualSync('Platform')}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-[#080607]/85 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-white/90 transition-colors hover:border-[var(--sp-red)] hover:text-white disabled:opacity-40"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 text-[#ffb020] ${busyAction ? 'animate-spin' : ''}`} />
+              Manual Sync
+            </button>
+
             <Link
               href="/events/domination-series-extreme-rules"
               target="_blank"
@@ -755,6 +793,16 @@ export default function DominationSeriesAdminPage() {
                   Set All Private
                 </button>
               )}
+
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={() => handleManualSync('Teams')}
+                className="sp-btn-secondary !rounded-lg !px-3.5 !py-2 !text-[11px]"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${busyAction ? 'animate-spin' : ''}`} />
+                Sync Teams
+              </button>
             </div>
           </div>
 
@@ -989,17 +1037,49 @@ export default function DominationSeriesAdminPage() {
 
       {/* TAB 2: POOLS MANAGER */}
       {activeTab === 'pools' && event && (
-        <AdminPoolsManager
-          event={event}
-          teams={teams}
-          pools={pools}
-          onRefresh={loadWorkspace}
-        />
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#0d080a]/90 px-4 py-3">
+            <span className="text-xs font-semibold text-[var(--sp-muted)]">
+              Auto-sync active · Push latest team &amp; pool changes across all sections
+            </span>
+            <button
+              type="button"
+              disabled={busyAction}
+              onClick={() => handleManualSync('Pools')}
+              className="sp-btn-secondary !rounded-lg !px-3.5 !py-2 !text-[11px]"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${busyAction ? 'animate-spin' : ''}`} />
+              Sync Pools
+            </button>
+          </div>
+          <AdminPoolsManager
+            event={event}
+            teams={teams}
+            pools={pools}
+            onRefresh={loadWorkspace}
+          />
+        </div>
       )}
 
       {/* TAB 3: MATCH SCREENSHOTS (PADDLEOCR) */}
       {activeTab === 'screenshots' && event && (
-        <AdminMatchScanner fixedEventId={event.id} onResultSaved={loadWorkspace} />
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#0d080a]/90 px-4 py-3">
+            <span className="text-xs font-semibold text-[var(--sp-muted)]">
+              Auto-sync active · Sync latest teams &amp; match results with leaderboard
+            </span>
+            <button
+              type="button"
+              disabled={busyAction}
+              onClick={() => handleManualSync('Match Scanner')}
+              className="sp-btn-secondary !rounded-lg !px-3.5 !py-2 !text-[11px]"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${busyAction ? 'animate-spin' : ''}`} />
+              Sync Scanner
+            </button>
+          </div>
+          <AdminMatchScanner fixedEventId={event.id} onResultSaved={loadWorkspace} />
+        </div>
       )}
 
       {/* TAB 4: LIVE LEADERBOARD */}
@@ -1051,6 +1131,16 @@ export default function DominationSeriesAdminPage() {
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${busyAction ? 'animate-spin' : ''}`} />
                 Recompute
+              </button>
+
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={() => handleManualSync('Leaderboard')}
+                className="sp-btn-secondary !rounded-lg !px-3.5 !py-2 !text-[11px]"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${busyAction ? 'animate-spin' : ''}`} />
+                Sync Leaderboard
               </button>
 
               <button
@@ -1123,11 +1213,22 @@ export default function DominationSeriesAdminPage() {
       {/* TAB 5: EVENT SETTINGS & RULES */}
       {activeTab === 'config' && (
         <form onSubmit={handleSaveConfig} className="sp-hud-glass space-y-6 p-6">
-          <div className="border-b border-white/10 pb-3">
-            <h2 className="font-heading text-lg text-white">Public Event Details &amp; Rules</h2>
-            <p className="mt-0.5 text-xs text-[var(--sp-muted)]">
-              Changes saved here immediately update the public Domination Series hub.
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+            <div>
+              <h2 className="font-heading text-lg text-white">Public Event Details &amp; Rules</h2>
+              <p className="mt-0.5 text-xs text-[var(--sp-muted)]">
+                Changes saved here immediately update the public Domination Series hub.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={busyAction}
+              onClick={() => handleManualSync('Settings & Rules')}
+              className="sp-btn-secondary !rounded-lg !px-3.5 !py-2 !text-[11px]"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${busyAction ? 'animate-spin' : ''}`} />
+              Sync Settings
+            </button>
           </div>
 
           <div className="grid gap-4 md:grid-cols-3">
@@ -1277,19 +1378,30 @@ export default function DominationSeriesAdminPage() {
                   : 'Polls are currently locked behind the horror seal across public pages.'}
               </p>
             </div>
-            <button
-              type="button"
-              disabled={busyAction}
-              onClick={togglePollsPublish}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors disabled:opacity-40 ${
-                event?.pollsPublished
-                  ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                  : 'sp-clay-pill'
-              }`}
-            >
-              {event?.pollsPublished ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              {event?.pollsPublished ? 'Unpublish Polls' : 'Publish Polls Live'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={() => handleManualSync('Polls')}
+                className="sp-btn-secondary !rounded-lg !px-3.5 !py-2 !text-[11px]"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${busyAction ? 'animate-spin' : ''}`} />
+                Sync Polls
+              </button>
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={togglePollsPublish}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors disabled:opacity-40 ${
+                  event?.pollsPublished
+                    ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                    : 'sp-clay-pill'
+                }`}
+              >
+                {event?.pollsPublished ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                {event?.pollsPublished ? 'Unpublish Polls' : 'Publish Polls Live'}
+              </button>
+            </div>
           </div>
 
           <div className="grid gap-5 lg:grid-cols-12">
