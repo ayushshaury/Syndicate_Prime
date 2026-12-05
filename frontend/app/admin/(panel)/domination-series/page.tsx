@@ -1318,7 +1318,13 @@ export default function DominationSeriesAdminPage() {
                     className="rounded-lg border border-white/10 bg-[#080607]/85 p-3.5"
                   >
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-numeric font-bold text-[#ffb020]">#{idx + 1}</span>
+                      <span
+                        className={`font-numeric font-bold ${
+                          idx === 0 ? 'text-[var(--sp-red)]' : 'text-white'
+                        }`}
+                      >
+                        #{idx + 1}
+                      </span>
                       <span className="font-numeric text-[var(--sp-muted)]">[{p.teamTag}]</span>
                     </div>
                     <p className="mt-1.5 truncate font-semibold text-white">{p.ign}</p>

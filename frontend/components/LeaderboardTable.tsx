@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Crown, Search } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ChevronDown, Search } from 'lucide-react';
 import { LeaderboardRow } from '@/lib/types';
 
 function getSampleMatchBreakdown(row: LeaderboardRow) {
@@ -38,7 +39,7 @@ export function LeaderboardTable({
 
   if (!rows.length) {
     return (
-      <div className="sp-card p-8 text-center text-sm text-[var(--sp-muted)]">
+      <div className="rounded-xl border border-white/10 bg-[#080405]/80 p-8 text-center text-sm text-[var(--sp-muted)]">
         No match standings published yet.
       </div>
     );
@@ -52,46 +53,51 @@ export function LeaderboardTable({
       )
     : rows;
 
+  const colSpanCount = compact ? 10 : 11;
+
   return (
     <div>
       {searchable && (
-        <div className="mb-4 flex items-center justify-between gap-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="relative w-full max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sp-muted)]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--sp-muted)]" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter squad or tag..."
-              className="w-full rounded-full border border-[var(--sp-red)]/30 bg-white/[0.04] py-2 pl-9 pr-4 text-xs text-white placeholder:text-[var(--sp-muted)] focus:border-[var(--sp-red)]"
+              placeholder="Find squad or tag..."
+              className="w-full rounded-full border border-white/10 bg-white/[0.03] py-1.5 pl-9 pr-4 text-xs text-white placeholder:text-[var(--sp-muted)] focus:border-[var(--sp-red)] focus:outline-none"
             />
           </div>
-          <span className="text-[11px] uppercase tracking-widest text-[#ffb020]">
-            Click any row for match breakdown
+          <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/45">
+            Tap any squad for M1 &amp; M2 splits
           </span>
         </div>
       )}
 
-      <div className="sp-card overflow-x-auto">
+      <div className="relative overflow-x-auto rounded-xl border border-white/[0.08] bg-[#070304]/85 backdrop-blur-md">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-[var(--sp-red)]/60 to-transparent"
+        />
         <table className="w-full min-w-[600px] border-collapse text-left text-sm">
           <thead>
-            <tr className="border-b border-white/10 bg-[#080607]/70 text-[11px] font-bold uppercase tracking-[0.18em] text-[#ffb020]">
-              <th className="w-16 px-4 py-3.5">Rank</th>
-              <th className="px-4 py-3.5">Squad</th>
-              {!compact && <th className="px-4 py-3.5 text-right">Matches</th>}
-              <th className="px-4 py-3.5 text-right">M1 Place</th>
-              <th className="px-4 py-3.5 text-right">M2 Place</th>
-              <th className="px-4 py-3.5 text-right">Booyah</th>
-              <th className="px-4 py-3.5 text-right">Place Pts</th>
-              <th className="px-4 py-3.5 text-right">Kills</th>
-              <th className="px-4 py-3.5 text-right">Damage</th>
-              <th className="px-4 py-3.5 text-right">Total</th>
-              <th className="w-10 px-3 py-3.5" />
+            <tr className="border-b border-white/[0.08] bg-black/50 text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">
+              <th className="w-16 px-4 py-3 text-[var(--sp-red)]">Rank</th>
+              <th className="px-4 py-3">Squad</th>
+              {!compact && <th className="px-4 py-3 text-right">Matches</th>}
+              <th className="px-4 py-3 text-right">M1</th>
+              <th className="px-4 py-3 text-right">M2</th>
+              <th className="px-4 py-3 text-right">Booyah</th>
+              <th className="px-4 py-3 text-right">Place</th>
+              <th className="px-4 py-3 text-right">Kills</th>
+              <th className="px-4 py-3 text-right">Damage</th>
+              <th className="px-4 py-3 text-right text-white">Total</th>
+              <th className="w-10 px-3 py-3" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--sp-line)]">
+          <tbody className="divide-y divide-white/[0.05]">
             {filtered.map((row, rowIdx) => {
-              const isTop3 = row.rank <= 3;
               const isQualifying = qualifyingCount > 0 && row.rank <= qualifyingCount;
               const showCutoffAfter =
                 qualifyingCount > 0 &&
@@ -114,142 +120,189 @@ export function LeaderboardTable({
 
               return (
                 <React.Fragment key={row.teamId}>
-                  <tr
+                  <motion.tr
+                    initial={{ opacity: 0, x: -12 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{
+                      type: 'spring',
+                      stiffness: 360,
+                      damping: 28,
+                      delay: Math.min(rowIdx, 12) * 0.025,
+                    }}
                     onClick={() => setExpandedId(isExpanded ? null : row.teamId)}
-                    style={
-                      isQualifying
-                        ? { animationDelay: `${Math.min(row.rank - 1, 3) * 70}ms` }
-                        : undefined
-                    }
-                    className={`cursor-pointer transition-colors hover:bg-[var(--sp-soft-black)]/65 ${
+                    className={`group cursor-pointer transition-colors duration-200 hover:bg-[#1a0509]/70 ${
                       isQualifying
                         ? 'sp-qualify-row'
                         : row.rank === 1
-                        ? 'bg-[var(--sp-red)]/10'
+                        ? 'bg-[var(--sp-red)]/[0.08]'
                         : ''
                     }`}
                   >
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-3">
                       <span
-                        className={`font-numeric inline-flex h-7 w-7 items-center justify-center text-xs font-bold ${
+                        className={`font-numeric inline-flex items-center text-xs font-extrabold tracking-wider ${
                           row.rank === 1
-                            ? 'bg-gradient-to-br from-[var(--sp-red)] to-[#ffb020] text-white shadow-[0_0_12px_rgba(255,40,70,0.5)]'
+                            ? 'text-[var(--sp-red)] drop-shadow-[0_0_8px_rgba(255,40,70,0.65)]'
                             : isQualifying
-                            ? 'border border-[#ffb020]/70 bg-[#ffb020]/15 text-[#ffb020] shadow-[0_0_10px_rgba(255,176,32,0.25)]'
-                            : isTop3
-                            ? 'border border-[var(--sp-red)] text-white'
+                            ? 'text-white'
                             : 'text-[var(--sp-muted)]'
                         }`}
                       >
-                        #{row.rank}
+                        #{String(row.rank).padStart(2, '0')}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-3">
                       <Link
                         href={`/teams/${row.teamSlug}`}
                         onClick={(e) => e.stopPropagation()}
-                        className="flex flex-wrap items-center gap-2.5 font-semibold text-white hover:text-[var(--sp-red)]"
+                        className="flex flex-wrap items-center gap-2.5 font-semibold text-white transition-colors group-hover:text-[#ffd6dc]"
                       >
-                        <span className="inline-flex h-7 w-10 items-center justify-center border border-[var(--sp-line)] bg-[var(--sp-black)] font-numeric text-xs font-bold text-[var(--sp-red)]">
+                        <span className="font-numeric inline-flex h-6 min-w-[2.4rem] items-center justify-center rounded border border-white/10 bg-black/70 px-1.5 text-[11px] font-bold text-[var(--sp-red)]">
                           {row.teamTag}
                         </span>
-                        <span>{row.teamName}</span>
+                        <span className="tracking-wide">{row.teamName}</span>
                         {isQualifying && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-[#ffb020]/50 bg-[#ffb020]/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-[#ffb020]">
-                            <Crown className="h-2.5 w-2.5" />
-                            Finals Qualifier
+                          <span className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.2em] text-white/75">
+                            <span className="sp-blood-dot h-1.5 w-1.5 rounded-full bg-[var(--sp-red)]" />
+                            Finals
                           </span>
                         )}
                       </Link>
                     </td>
                     {!compact && (
-                      <td className="font-numeric px-4 py-3.5 text-right text-[var(--sp-muted)]">
+                      <td className="font-numeric px-4 py-3 text-right text-xs text-[var(--sp-muted)]">
                         {row.matchesPlayed}
                       </td>
                     )}
-                    <td className="font-numeric px-4 py-3.5 text-right font-semibold text-[#ffb020]">
+                    <td
+                      className={`font-numeric px-4 py-3 text-right text-xs font-semibold ${
+                        match1?.placement === 1 ? 'text-[var(--sp-red)]' : 'text-white/85'
+                      }`}
+                    >
                       {match1?.placement ? `#${match1.placement}` : '—'}
                     </td>
-                    <td className="font-numeric px-4 py-3.5 text-right font-semibold text-[#ffb020]">
+                    <td
+                      className={`font-numeric px-4 py-3 text-right text-xs font-semibold ${
+                        match2?.placement === 1 ? 'text-[var(--sp-red)]' : 'text-white/85'
+                      }`}
+                    >
                       {match2?.placement ? `#${match2.placement}` : '—'}
                     </td>
-                    <td className="font-numeric px-4 py-3.5 text-right font-semibold text-white">
+                    <td className="font-numeric px-4 py-3 text-right text-xs font-semibold text-white">
                       {row.booyahs}
                     </td>
-                    <td className="font-numeric px-4 py-3.5 text-right text-[var(--sp-muted)]">
+                    <td className="font-numeric px-4 py-3 text-right text-xs text-[var(--sp-muted)]">
                       {row.placementPoints}
                     </td>
-                    <td className="font-numeric px-4 py-3.5 text-right text-white">
+                    <td className="font-numeric px-4 py-3 text-right text-xs font-semibold text-white">
                       {row.kills}
                     </td>
-                    <td className="font-numeric px-4 py-3.5 text-right text-[var(--sp-muted)]">
+                    <td className="font-numeric px-4 py-3 text-right text-xs text-[var(--sp-muted)]">
                       {teamDamage}
                     </td>
-                    <td className="font-numeric px-4 py-3.5 text-right text-base font-bold text-[var(--sp-red)]">
+                    <td
+                      className={`font-numeric px-4 py-3 text-right text-sm font-extrabold ${
+                        row.rank === 1 || isQualifying ? 'text-[var(--sp-red)]' : 'text-white'
+                      }`}
+                    >
                       {row.totalPoints}
                     </td>
-                    <td className="px-3 py-3.5 text-right">
-                      <ChevronDown
-                        className={`h-4 w-4 text-[var(--sp-muted)] transition-transform ${
-                          isExpanded ? 'rotate-180 text-[var(--sp-red)]' : ''
-                        }`}
-                      />
+                    <td className="px-3 py-3 text-right">
+                      <motion.div
+                        animate={{ rotate: isExpanded ? 180 : 0 }}
+                        transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                        className="inline-flex"
+                      >
+                        <ChevronDown
+                          className={`h-4 w-4 transition-colors ${
+                            isExpanded ? 'text-[var(--sp-red)]' : 'text-[var(--sp-muted)]'
+                          }`}
+                        />
+                      </motion.div>
                     </td>
-                  </tr>
+                  </motion.tr>
 
-                  {isExpanded && (
-                    <tr className="bg-[var(--sp-black)]/80">
-                      <td colSpan={compact ? 10 : 11} className="px-6 py-4">
-                        <div className="grid gap-2 sm:grid-cols-4">
-                          {breakdown.map((m, idx) => (
-                            <div
-                              key={`${m.matchNo}-${idx}`}
-                              className="rounded border border-[var(--sp-line)] bg-[var(--sp-deep-black)] p-3 text-xs"
-                            >
-                              <div className="flex items-center justify-between text-[var(--sp-muted)]">
-                                <span className="font-bold uppercase tracking-wider text-white">
-                                  Match {m.matchNo}
-                                </span>
-                                <span>{m.map}</span>
-                              </div>
-                              <div className="mt-2 flex items-center justify-between font-numeric">
-                                <span>Place #{m.placement}</span>
-                                <span>{m.kills} Kills</span>
-                                <span className="font-bold text-[var(--sp-red)]">
-                                  {m.points} pts
-                                </span>
-                              </div>
-                              {'playerStats' in m &&
-                                Array.isArray(m.playerStats) &&
-                                m.playerStats.length > 0 && (
-                                  <div className="mt-2 space-y-1 border-t border-white/10 pt-2 text-[11px] text-[var(--sp-muted)]">
-                                    {m.playerStats.map((ps) => (
-                                      <div
-                                        key={ps.ign}
-                                        className="flex items-center justify-between"
-                                      >
-                                        <span className="truncate">{ps.ign}</span>
-                                        <span className="font-numeric font-semibold text-white">
-                                          {ps.kills}K
-                                        </span>
-                                      </div>
-                                    ))}
+                  <AnimatePresence initial={false}>
+                    {isExpanded && (
+                      <tr className="bg-black/65">
+                        <td colSpan={colSpanCount} className="p-0">
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+                            className="overflow-hidden"
+                          >
+                            <div className="grid gap-3 px-6 py-4 sm:grid-cols-2 lg:grid-cols-4">
+                              {breakdown.map((m, idx) => (
+                                <motion.div
+                                  key={`${m.matchNo}-${idx}`}
+                                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                                  transition={{
+                                    type: 'spring',
+                                    stiffness: 350,
+                                    damping: 25,
+                                    delay: idx * 0.04,
+                                  }}
+                                  className="rounded-lg border border-white/[0.08] bg-[#0b0406] p-3 text-xs"
+                                >
+                                  <div className="flex items-center justify-between text-[var(--sp-muted)]">
+                                    <span className="font-bold uppercase tracking-wider text-white">
+                                      Match {m.matchNo}
+                                    </span>
+                                    <span className="text-[11px] uppercase tracking-wider text-[var(--sp-red)]">
+                                      {m.map}
+                                    </span>
                                   </div>
-                                )}
+                                  <div className="mt-2 flex items-center justify-between font-numeric">
+                                    <span className="text-white/85">Place #{m.placement}</span>
+                                    <span className="text-white/85">{m.kills} Kills</span>
+                                    <span className="font-bold text-[var(--sp-red)]">
+                                      {m.points} pts
+                                    </span>
+                                  </div>
+                                  {'playerStats' in m &&
+                                    Array.isArray(m.playerStats) &&
+                                    m.playerStats.length > 0 && (
+                                      <div className="mt-2 space-y-1 border-t border-white/[0.08] pt-2 text-[11px] text-[var(--sp-muted)]">
+                                        {m.playerStats.map((ps) => (
+                                          <div
+                                            key={ps.ign}
+                                            className="flex items-center justify-between"
+                                          >
+                                            <span className="truncate">{ps.ign}</span>
+                                            <span className="font-numeric font-semibold text-white">
+                                              {ps.kills}K
+                                            </span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                </motion.div>
+                              ))}
                             </div>
-                          ))}
-                        </div>
-                      </td>
-                    </tr>
-                  )}
+                          </motion.div>
+                        </td>
+                      </tr>
+                    )}
+                  </AnimatePresence>
 
                   {showCutoffAfter && (
-                    <tr className="bg-gradient-to-r from-[var(--sp-red)]/15 via-[#ffb020]/15 to-[var(--sp-red)]/15">
-                      <td
-                        colSpan={compact ? 10 : 11}
-                        className="border-y border-[#ffb020]/40 px-4 py-2 text-center text-[10px] font-bold uppercase tracking-[0.24em] text-[#ffb020]"
-                      >
-                        &#9650; Top {qualifyingCount} Squads Above Qualify for Grand Finals &#9650;
+                    <tr>
+                      <td colSpan={colSpanCount} className="p-0">
+                        <div className="relative flex items-center justify-center py-2">
+                          <span
+                            aria-hidden="true"
+                            className="sp-blood-hairline pointer-events-none absolute inset-x-0 top-1/2 h-[1px] -translate-y-1/2 opacity-75"
+                          />
+                          <span
+                            className="relative z-10 bg-[#070304] px-4 text-[10px] font-bold uppercase tracking-[0.26em] text-[#f2eae3]"
+                            style={{ fontFamily: 'var(--font-cinema)' }}
+                          >
+                            Top {qualifyingCount} Advance &middot; Cutoff Line
+                          </span>
+                        </div>
                       </td>
                     </tr>
                   )}

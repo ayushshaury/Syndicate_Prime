@@ -249,7 +249,7 @@ export default function PoolsPage() {
                         </p>
                         <Link
                           href={`/leaderboard?pool=${pool.groupNo || 1}`}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#ffb020] hover:underline"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--sp-red)] hover:underline"
                         >
                           Pool Standings
                           <ArrowRight className="h-3 w-3" />
@@ -261,7 +261,7 @@ export default function PoolsPage() {
                           const isQualifying = qualifiedIds.has(t.id);
                           const lbRow = rankByTeamId.get(t.id);
                           const cardClass = isQualifying
-                            ? 'sp-qualify-row flex items-center justify-between rounded border border-[#ffb020]/50 px-3 py-2 text-xs transition-colors hover:border-[#ffb020]'
+                            ? 'sp-qualify-row flex items-center justify-between rounded border border-[var(--sp-red)]/55 px-3 py-2 text-xs transition-colors hover:border-[var(--sp-red)]'
                             : 'flex items-center justify-between rounded border border-white/[0.08] bg-[#080607]/80 px-3 py-2 text-xs transition-colors hover:border-[var(--sp-red)]/50';
 
                           return event.teamsPublished ? (
@@ -271,12 +271,16 @@ export default function PoolsPage() {
                               className={cardClass}
                             >
                               <div className="flex min-w-0 items-center gap-2">
-                                <span className="font-numeric text-[10px] font-bold text-[#ffb020]">
+                                <span
+                                  className={`font-numeric text-[10px] font-bold ${
+                                    isQualifying ? 'text-[var(--sp-red)]' : 'text-white/75'
+                                  }`}
+                                >
                                   #{String(lbRow?.rank ?? idx + 1).padStart(2, '0')}
                                 </span>
                                 <span className="truncate font-semibold text-white">{t.name}</span>
                                 {isQualifying && (
-                                  <Crown className="h-3 w-3 shrink-0 text-[#ffb020]" />
+                                  <Crown className="h-3 w-3 shrink-0 text-[var(--sp-red)]" />
                                 )}
                               </div>
                               <span className="font-numeric ml-2 shrink-0 text-[10px] font-bold text-[var(--sp-red)]">
@@ -286,12 +290,16 @@ export default function PoolsPage() {
                           ) : (
                             <div key={t.id} className={cardClass}>
                               <div className="flex min-w-0 items-center gap-2">
-                                <span className="font-numeric text-[10px] font-bold text-[#ffb020]">
+                                <span
+                                  className={`font-numeric text-[10px] font-bold ${
+                                    isQualifying ? 'text-[var(--sp-red)]' : 'text-white/75'
+                                  }`}
+                                >
                                   #{String(lbRow?.rank ?? idx + 1).padStart(2, '0')}
                                 </span>
                                 <span className="truncate font-semibold text-white">{t.name}</span>
                                 {isQualifying && (
-                                  <Crown className="h-3 w-3 shrink-0 text-[#ffb020]" />
+                                  <Crown className="h-3 w-3 shrink-0 text-[var(--sp-red)]" />
                                 )}
                               </div>
                               <span className="font-numeric ml-2 shrink-0 text-[10px] font-bold text-[var(--sp-red)]">

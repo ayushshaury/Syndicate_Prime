@@ -387,7 +387,7 @@ export function HomeLiveContent() {
           <Scroll3DReveal>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <span className="sp-eyebrow text-[#ffb020]">Standings</span>
+                <span className="sp-eyebrow text-[var(--sp-red)]">Standings</span>
                 <h2 className="font-heading mt-2 text-4xl text-white md:text-5xl">
                   Live Leaderboard
                 </h2>

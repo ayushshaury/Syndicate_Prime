@@ -115,7 +115,7 @@ export default function LeaderboardPage() {
         <Scroll3DReveal>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <div className="sp-eyebrow text-[#ffb020]">
+              <div className="sp-eyebrow text-[var(--sp-red)]">
                 <span className="sp-live-dot" />
                 <span>Standings</span>
               </div>
@@ -182,7 +182,11 @@ export default function LeaderboardPage() {
                   {topPlayers.slice(0, 5).map((p, idx) => (
                     <div key={p.playerId} className="sp-card sp-bracket-tl p-4">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-numeric font-bold text-[#ffb020]">
+                        <span
+                          className={`font-numeric font-bold ${
+                            idx === 0 ? 'text-[var(--sp-red)]' : 'text-white'
+                          }`}
+                        >
                           #{idx + 1}
                         </span>
                         <span className="font-numeric text-[var(--sp-muted)]">

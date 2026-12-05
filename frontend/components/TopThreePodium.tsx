@@ -34,7 +34,7 @@ export function TopThreePodium({
                 className={`font-numeric inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] ${
                   isFirst
                     ? 'bg-[var(--sp-red)] text-white shadow-[0_0_12px_rgba(255,40,70,0.55)]'
-                    : 'border border-[var(--sp-line)] bg-[#080607] text-[#ffb020]'
+                    : 'border border-[var(--sp-red)]/45 bg-[#080607] text-white'
                 }`}
               >
                 {isFirst && <Trophy className="h-3 w-3" />}

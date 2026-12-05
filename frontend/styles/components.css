@@ -300,65 +300,82 @@
   animation: sp-spin-slow 20s linear infinite reverse;
 }
 
-@keyframes sp-qualify-enter {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes sp-qualify-shimmer {
-  0% {
-    transform: translateX(-120%);
-  }
-  55%,
-  100% {
-    transform: translateX(220%);
-  }
-}
-
-@keyframes sp-qualify-glow {
+@keyframes sp-blood-heartbeat {
   0%,
   100% {
-    box-shadow:
-      0 0 18px rgba(255, 40, 70, 0.22),
-      0 0 30px rgba(255, 176, 32, 0.08),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    opacity: 0.35;
+    transform: scale(0.96);
   }
-  50% {
-    box-shadow:
-      0 0 28px rgba(255, 40, 70, 0.42),
-      0 0 42px rgba(255, 176, 32, 0.18),
-      inset 0 1px 0 rgba(255, 176, 32, 0.22);
+  18% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  32% {
+    opacity: 0.45;
+    transform: scale(0.98);
+  }
+  46% {
+    opacity: 0.95;
+    transform: scale(1.04);
+  }
+  70% {
+    opacity: 0.35;
+    transform: scale(0.96);
   }
 }
 
-.sp-qualify-card {
+@keyframes sp-blood-sheen {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  60%,
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+.sp-blood-hairline {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(139, 0, 22, 0.75) 20%,
+    rgba(255, 40, 70, 0.95) 50%,
+    rgba(139, 0, 22, 0.75) 80%,
+    transparent 100%
+  );
+}
+
+.sp-blood-dot {
+  animation: sp-blood-heartbeat 2.4s ease-in-out infinite;
+  box-shadow: 0 0 10px rgba(255, 40, 70, 0.85);
+}
+
+.sp-survivor-glass {
   position: relative;
   overflow: hidden;
-  animation:
-    sp-qualify-enter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both,
-    sp-qualify-glow 3.2s ease-in-out infinite;
+  background: linear-gradient(
+    165deg,
+    rgba(28, 5, 10, 0.65) 0%,
+    rgba(9, 4, 6, 0.88) 58%,
+    rgba(5, 2, 3, 0.95) 100%
+  );
+  backdrop-filter: blur(14px);
 }
 
-.sp-qualify-card::after {
+.sp-survivor-glass::after {
   content: "";
   position: absolute;
   inset: 0;
-  width: 45%;
+  width: 38%;
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 176, 32, 0.12),
-    rgba(255, 40, 70, 0.14),
+    rgba(255, 40, 70, 0.12),
+    rgba(255, 255, 255, 0.05),
     transparent
   );
-  transform: translateX(-120%);
-  animation: sp-qualify-shimmer 4.5s ease-in-out infinite;
+  transform: translateX(-140%) skewX(-18deg);
+  animation: sp-blood-sheen 5.2s ease-in-out infinite;
   pointer-events: none;
 }
 
@@ -366,10 +383,9 @@
   position: relative;
   background: linear-gradient(
     90deg,
-    rgba(255, 40, 70, 0.14) 0%,
-    rgba(255, 176, 32, 0.07) 42%,
+    rgba(140, 10, 28, 0.18) 0%,
+    rgba(255, 40, 70, 0.04) 48%,
     transparent 100%
   );
-  box-shadow: inset 3px 0 0 #ffb020;
-  animation: sp-qualify-enter 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  box-shadow: inset 2px 0 0 #ff2846;
 }
