@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import { Event } from '../models/Event.js';
 import { LeaderboardSnapshot } from '../models/Match.js';
-import { computeEventTopPlayers, syncEventResultsWithTeams } from '../services/scoringService.js';
+import {
+  buildPoolLeaderboards,
+  computeEventTopPlayers,
+  syncEventResultsWithTeams,
+} from '../services/scoringService.js';
 import { isDatabaseConnected } from '../config/db.js';
 
 const router = Router();
@@ -64,6 +68,11 @@ router.get('/leaderboard', async (req, res, next) => {
         ])
       : [null, []];
 
+    const rows = snapshot?.rows || [];
+    const poolLeaderboards = isPublished
+      ? await buildPoolLeaderboards(event._id, rows, { minPools: 3, advancingCount: 4 })
+      : [];
+
     return res.json({
       event: {
         id: event._id.toString(),
@@ -81,7 +90,8 @@ router.get('/leaderboard', async (req, res, next) => {
       scope,
       leaderboardPublished: isPublished,
       computedAt: snapshot?.computedAt || null,
-      rows: snapshot?.rows || [],
+      rows,
+      poolLeaderboards,
       topPlayers,
       dbConnected: true,
     });

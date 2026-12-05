@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Plus,
   ScanSearch,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
@@ -211,6 +212,7 @@ export function AdminMatchScanner({
   const [ocrStatus, setOcrStatus] = useState<OcrEngineStatus | null>(null);
   const [saving, setSaving] = useState(false);
   const [savingAll, setSavingAll] = useState(false);
+  const [settingUpQualifiers, setSettingUpQualifiers] = useState(false);
   const [globalFeedback, setGlobalFeedback] = useState('');
   const [globalError, setGlobalError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -276,7 +278,7 @@ export function AdminMatchScanner({
   );
 
   const availablePools = useMemo(() => {
-    const groups = new Set<number>();
+    const groups = new Set<number>([1, 2, 3]);
     (eventData?.teams || []).forEach((t) => groups.add(t.groupNo || 1));
     return Array.from(groups).sort((a, b) => a - b);
   }, [eventData]);
@@ -379,6 +381,50 @@ export function AdminMatchScanner({
       setGlobalError(err instanceof Error ? err.message : 'Failed to create match');
     } finally {
       setCreatingMatch(false);
+    }
+  };
+
+  const handleSetupQualifiers = async () => {
+    if (!selectedEventId) return;
+    setSettingUpQualifiers(true);
+    setGlobalError('');
+    setGlobalFeedback('');
+    try {
+      const res = await apiFetch<{ createdCount: number; pools: number }>(
+        `/admin/events/${selectedEventId}/matches/setup-qualifiers`,
+        { method: 'POST' }
+      );
+      await loadEventMatches(selectedEventId);
+      setShowNewMatchForm(false);
+      setGlobalFeedback(
+        res.createdCount > 0
+          ? `Created ${res.createdCount} qualifier match lobbies (Bermuda + Purgatory) across ${res.pools} pools.`
+          : `All ${res.pools} pools already have Match 1 (Bermuda) & Match 2 (Purgatory) lobbies.`
+      );
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : 'Failed to setup qualifier lobbies');
+    } finally {
+      setSettingUpQualifiers(false);
+    }
+  };
+
+  const handleDeleteMatch = async (matchId: string) => {
+    if (!selectedEventId || !matchId) return;
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm('Delete this match lobby and all its saved scores?')
+    ) {
+      return;
+    }
+    setGlobalError('');
+    setGlobalFeedback('');
+    try {
+      await apiFetch(`/admin/matches/${matchId}`, { method: 'DELETE' });
+      await loadEventMatches(selectedEventId);
+      onResultSaved?.();
+      setGlobalFeedback('Deleted match lobby and synced leaderboard.');
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : 'Failed to delete match');
     }
   };
 
@@ -632,7 +678,14 @@ export function AdminMatchScanner({
   };
 
   const savedCount = currentMatch?.results.length ?? 0;
-  const totalTeams = eventData?.teams.length ?? 0;
+  const totalTeams = currentMatch?.groupNo
+    ? (eventData?.teams || []).filter((t) => (t.groupNo || 1) === currentMatch.groupNo).length
+    : eventData?.teams.length ?? 0;
+  const visibleMatches = useMemo(() => {
+    const all = eventData?.matches || [];
+    if (poolFilter === 'all') return all;
+    return all.filter((m) => String(m.groupNo || '') === poolFilter);
+  }, [eventData?.matches, poolFilter]);
 
   return (
     <div className="space-y-5">
@@ -655,30 +708,83 @@ export function AdminMatchScanner({
             )}
 
             <div className="flex flex-wrap items-center gap-1.5">
-              {(eventData?.matches || []).map((m) => (
+              <button
+                type="button"
+                onClick={() => setPoolFilter('all')}
+                className={`cursor-pointer rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                  poolFilter === 'all'
+                    ? 'bg-[#ffb020] text-black'
+                    : 'border border-white/15 bg-[#080607] text-[var(--sp-muted)] hover:text-white'
+                }`}
+              >
+                All Pools
+              </button>
+              {availablePools.map((g) => (
                 <button
-                  key={m.id}
+                  key={g}
                   type="button"
                   onClick={() => {
-                    setSelectedMatchId(m.id);
-                    if (m.groupNo) setPoolFilter(String(m.groupNo));
+                    const gStr = String(g);
+                    setPoolFilter(gStr);
+                    const poolMatches = (eventData?.matches || []).filter(
+                      (m) => String(m.groupNo || '') === gStr
+                    );
+                    if (poolMatches.length > 0 && !poolMatches.some((m) => m.id === selectedMatchId)) {
+                      setSelectedMatchId(poolMatches[0].id);
+                    }
                   }}
-                  className={`cursor-pointer rounded-lg border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-colors ${
-                    m.id === selectedMatchId
-                      ? 'border-[var(--sp-red)] bg-[var(--sp-red)]/15 text-white'
-                      : 'border-white/10 bg-[#080607]/80 text-[var(--sp-muted)] hover:border-white/25 hover:text-white'
+                  className={`cursor-pointer rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                    poolFilter === String(g)
+                      ? 'bg-[#ffb020] text-black'
+                      : 'border border-white/15 bg-[#080607] text-[var(--sp-muted)] hover:text-white'
                   }`}
                 >
-                  D{m.day} · M{m.matchNo} ({m.map})
-                  <span className="ml-1.5 font-numeric text-[10px] text-[#ffb020]">
-                    {m.results.length}/{totalTeams}
-                  </span>
+                  Pool {String.fromCharCode(64 + ((g - 1) % 26) + 1)}
                 </button>
               ))}
             </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {visibleMatches.map((m) => {
+                const poolTag = m.groupNo
+                  ? `Pool ${String.fromCharCode(64 + ((m.groupNo - 1) % 26) + 1)}`
+                  : m.stage || `Day ${m.day}`;
+                const poolTeamCount = m.groupNo
+                  ? (eventData?.teams || []).filter((t) => (t.groupNo || 1) === m.groupNo).length
+                  : eventData?.teams.length ?? 0;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedMatchId(m.id);
+                      if (m.groupNo) setPoolFilter(String(m.groupNo));
+                    }}
+                    className={`cursor-pointer rounded-lg border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                      m.id === selectedMatchId
+                        ? 'border-[var(--sp-red)] bg-[var(--sp-red)]/15 text-white'
+                        : 'border-white/10 bg-[#080607]/80 text-[var(--sp-muted)] hover:border-white/25 hover:text-white'
+                    }`}
+                  >
+                    <span className="text-[#ffb020]">{poolTag}</span> · M{m.matchNo} ({m.map})
+                    <span className="ml-1.5 font-numeric text-[10px] text-white/75">
+                      {m.results.length}/{poolTeamCount}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={settingUpQualifiers || !selectedEventId}
+              onClick={handleSetupQualifiers}
+              className="sp-clay-pill cursor-pointer px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider disabled:opacity-50"
+            >
+              {settingUpQualifiers ? 'Setting Up...' : 'Setup All Pools (Bermuda + Purgatory)'}
+            </button>
             <button
               type="button"
               onClick={() => setShowNewMatchForm((s) => !s)}
@@ -687,6 +793,17 @@ export function AdminMatchScanner({
               <Plus className="h-3.5 w-3.5" />
               {showNewMatchForm ? 'Close' : 'New Match'}
             </button>
+            {currentMatch && (
+              <button
+                type="button"
+                onClick={() => handleDeleteMatch(currentMatch.id)}
+                title="Delete selected match lobby"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-red-300 hover:bg-red-500/20"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete Lobby
+              </button>
+            )}
             <Link
               href={
                 eventData?.event?.slug

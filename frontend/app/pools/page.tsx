@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Layers, RefreshCw, Search, Trophy, Users } from 'lucide-react';
+import { ArrowRight, Crown, Layers, RefreshCw, Search, Trophy, Users } from 'lucide-react';
 import { LockedPoolsView } from '@/components/LockedPoolsView';
 import { PageShell } from '@/components/PageShell';
 import { Scroll3DReveal, Tilt3DCard } from '@/components/Scroll3D';
@@ -13,11 +13,12 @@ import {
   FINALS_QUALIFIER_SLOTS,
   MAX_SQUADS_PER_POOL,
 } from '@/lib/dominationSeries';
-import { EventPool, TournamentEvent } from '@/lib/types';
+import { EventPool, PoolLeaderboard, TournamentEvent } from '@/lib/types';
 
 export default function PoolsPage() {
   const [event, setEvent] = useState<TournamentEvent>(DOMINATION_SERIES_EVENT);
   const [pools, setPools] = useState<EventPool[]>([]);
+  const [poolLeaderboards, setPoolLeaderboards] = useState<PoolLeaderboard[]>([]);
   const [poolsPublished, setPoolsPublished] = useState(false);
   const [activePoolId, setActivePoolId] = useState<string>('all');
   const [search, setSearch] = useState('');
@@ -26,14 +27,28 @@ export default function PoolsPage() {
   const loadPools = useCallback(async () => {
     setRefreshing(true);
     try {
-      const res = await apiFetch<{ event?: TournamentEvent; dbConnected?: boolean }>(
-        `/events/${DOMINATION_SERIES_SLUG}`
-      );
-      if (res.dbConnected && res.event) {
-        setEvent(res.event);
-        const published = Boolean(res.event.poolsPublished);
+      const [evRes, lbRes] = await Promise.allSettled([
+        apiFetch<{ event?: TournamentEvent; dbConnected?: boolean }>(
+          `/events/${DOMINATION_SERIES_SLUG}`
+        ),
+        apiFetch<{
+          leaderboardPublished?: boolean;
+          poolLeaderboards?: PoolLeaderboard[];
+          dbConnected?: boolean;
+        }>(`/leaderboard?eventSlug=${DOMINATION_SERIES_SLUG}&scope=overall`),
+      ]);
+
+      if (evRes.status === 'fulfilled' && evRes.value.dbConnected && evRes.value.event) {
+        setEvent(evRes.value.event);
+        const published = Boolean(evRes.value.event.poolsPublished);
         setPoolsPublished(published);
-        setPools(published ? res.event.pools || [] : []);
+        setPools(published ? evRes.value.event.pools || [] : []);
+      }
+
+      if (lbRes.status === 'fulfilled' && lbRes.value.dbConnected) {
+        setPoolLeaderboards(
+          lbRes.value.leaderboardPublished ? lbRes.value.poolLeaderboards || [] : []
+        );
       }
     } catch {
       // keep current state on transient refresh error
@@ -194,7 +209,18 @@ export default function PoolsPage() {
               </div>
             ) : (
               <div className="mt-8 grid gap-6 md:grid-cols-2">
-                {visiblePools.map((pool) => (
+                {visiblePools.map((pool) => {
+                  const lbPool = poolLeaderboards.find(
+                    (pl) => pl.groupNo === (pool.groupNo || 1) || pl.poolName === pool.name
+                  );
+                  const qualifiedIds = new Set(
+                    (lbPool?.rows || []).slice(0, 4).map((r) => r.teamId)
+                  );
+                  const rankByTeamId = new Map(
+                    (lbPool?.rows || []).map((r) => [r.teamId, r])
+                  );
+
+                  return (
                   <Tilt3DCard key={pool.id} className="h-full">
                     <div className="sp-card sp-bracket-tl flex h-full flex-col p-6">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
@@ -212,54 +238,73 @@ export default function PoolsPage() {
                             {pool.squadCount}/{event.maxTeamsPerPool || MAX_SQUADS_PER_POOL} Squads
                           </span>
                           <span className="rounded-full border border-[var(--sp-red)]/50 bg-[var(--sp-red)]/15 px-2.5 py-0.5 font-numeric text-[10px] font-bold uppercase tracking-wider text-[var(--sp-red)]">
-                            Top {pool.advancingCount} Advance
+                            Top {pool.advancingCount || 4} Qualify
                           </span>
                         </div>
                       </div>
 
-                      <p className="mt-3 text-xs uppercase tracking-[0.16em] text-[var(--sp-muted)]">
-                        {pool.matchesCount} Battle Royale Matches &middot; Bermuda &amp; Purgatory
-                      </p>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs uppercase tracking-[0.16em] text-[var(--sp-muted)]">
+                          {pool.matchesCount} Battle Royale Matches &middot; Bermuda &amp; Purgatory
+                        </p>
+                        <Link
+                          href={`/leaderboard?pool=${pool.groupNo || 1}`}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#ffb020] hover:underline"
+                        >
+                          Pool Standings
+                          <ArrowRight className="h-3 w-3" />
+                        </Link>
+                      </div>
 
                       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {pool.teams.map((t, idx) =>
-                          event.teamsPublished ? (
+                        {pool.teams.map((t, idx) => {
+                          const isQualifying = qualifiedIds.has(t.id);
+                          const lbRow = rankByTeamId.get(t.id);
+                          const cardClass = isQualifying
+                            ? 'sp-qualify-row flex items-center justify-between rounded border border-[#ffb020]/50 px-3 py-2 text-xs transition-colors hover:border-[#ffb020]'
+                            : 'flex items-center justify-between rounded border border-white/[0.08] bg-[#080607]/80 px-3 py-2 text-xs transition-colors hover:border-[var(--sp-red)]/50';
+
+                          return event.teamsPublished ? (
                             <Link
                               key={t.id}
                               href={`/teams/${t.slug}`}
-                              className="flex items-center justify-between rounded border border-white/[0.08] bg-[#080607]/80 px-3 py-2 text-xs transition-colors hover:border-[var(--sp-red)]/50"
+                              className={cardClass}
                             >
                               <div className="flex min-w-0 items-center gap-2">
                                 <span className="font-numeric text-[10px] font-bold text-[#ffb020]">
-                                  #{String(idx + 1).padStart(2, '0')}
+                                  #{String(lbRow?.rank ?? idx + 1).padStart(2, '0')}
                                 </span>
                                 <span className="truncate font-semibold text-white">{t.name}</span>
+                                {isQualifying && (
+                                  <Crown className="h-3 w-3 shrink-0 text-[#ffb020]" />
+                                )}
                               </div>
                               <span className="font-numeric ml-2 shrink-0 text-[10px] font-bold text-[var(--sp-red)]">
-                                [{t.tag}]
+                                {lbRow ? `${lbRow.totalPoints} pts` : `[${t.tag}]`}
                               </span>
                             </Link>
                           ) : (
-                            <div
-                              key={t.id}
-                              className="flex items-center justify-between rounded border border-white/[0.08] bg-[#080607]/80 px-3 py-2 text-xs"
-                            >
+                            <div key={t.id} className={cardClass}>
                               <div className="flex min-w-0 items-center gap-2">
                                 <span className="font-numeric text-[10px] font-bold text-[#ffb020]">
-                                  #{String(idx + 1).padStart(2, '0')}
+                                  #{String(lbRow?.rank ?? idx + 1).padStart(2, '0')}
                                 </span>
                                 <span className="truncate font-semibold text-white">{t.name}</span>
+                                {isQualifying && (
+                                  <Crown className="h-3 w-3 shrink-0 text-[#ffb020]" />
+                                )}
                               </div>
                               <span className="font-numeric ml-2 shrink-0 text-[10px] font-bold text-[var(--sp-red)]">
-                                [{t.tag}]
+                                {lbRow ? `${lbRow.totalPoints} pts` : `[${t.tag}]`}
                               </span>
                             </div>
-                          )
-                        )}
+                          );
+                        })}
                       </div>
                     </div>
                   </Tilt3DCard>
-                ))}
+                  );
+                })}
               </div>
             )}
 

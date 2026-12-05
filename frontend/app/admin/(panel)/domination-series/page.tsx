@@ -26,10 +26,9 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
-import { EventPool, LeaderboardRow, Team, TournamentEvent } from '@/lib/types';
+import { EventPool, LeaderboardRow, PoolLeaderboard, Team, TournamentEvent } from '@/lib/types';
 import { StatusBadge } from '@/components/StatusBadge';
-import { TopThreePodium } from '@/components/TopThreePodium';
-import { LeaderboardTable } from '@/components/LeaderboardTable';
+import { PoolLeaderboardView } from '@/components/PoolLeaderboardView';
 import { AdminTeamCard } from '@/components/admin/AdminTeamCard';
 import { AdminExcelExtractor } from '@/components/admin/AdminExcelExtractor';
 import { AdminPoolsManager } from '@/components/admin/AdminPoolsManager';
@@ -66,6 +65,11 @@ interface WorkspaceResponse {
     overall: LeaderboardRow[];
     day1: LeaderboardRow[];
     day2: LeaderboardRow[];
+  };
+  poolSnapshots?: {
+    overall: PoolLeaderboard[];
+    day1: PoolLeaderboard[];
+    day2: PoolLeaderboard[];
   };
   topPlayers: TopPlayer[];
   polls: AdminPoll[];
@@ -586,6 +590,16 @@ export default function DominationSeriesAdminPage() {
       .filter((r) => poolTeamIds.has(r.teamId))
       .map((r, i) => ({ ...r, rank: i + 1 }));
   }, [workspace, lbScope, lbPoolFilter, teams]);
+
+  const currentPoolLeaderboards = useMemo(() => {
+    const poolsForScope =
+      lbScope === 'day1'
+        ? workspace?.poolSnapshots?.day1
+        : lbScope === 'day2'
+        ? workspace?.poolSnapshots?.day2
+        : workspace?.poolSnapshots?.overall;
+    return poolsForScope || [];
+  }, [workspace, lbScope]);
 
   const tabItems = [
     { id: 'teams' as HubTab, label: 'Teams & Excel', count: teams.length, icon: Users },
@@ -1284,17 +1298,11 @@ export default function DominationSeriesAdminPage() {
             </div>
           </div>
 
-          {currentLbRows.length === 0 ? (
-            <div className="sp-card !transform-none p-10 text-center text-sm text-[var(--sp-muted)]">
-              No match results saved yet. Scan team screenshots in the <strong>Match Scanner</strong> tab
-              to populate standings automatically.
-            </div>
-          ) : (
-            <>
-              <TopThreePodium rows={currentLbRows} />
-              <LeaderboardTable rows={currentLbRows} searchable />
-            </>
-          )}
+          <PoolLeaderboardView
+            poolLeaderboards={currentPoolLeaderboards}
+            rows={currentLbRows}
+            searchable
+          />
 
           {(workspace?.topPlayers || []).length > 0 && (
             <div className="sp-card !transform-none overflow-hidden">

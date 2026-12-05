@@ -66,14 +66,29 @@ export async function recomputePlayerCareerStats(playerIds = []) {
   );
 }
 
-export async function recomputeEventLeaderboard(eventId, scope = 'overall') {
+async function getValidLeaderboardMatches(eventId, scope = 'overall') {
   const matchFilter = { eventId, status: 'published' };
-  if (scope.startsWith('day-')) {
-    const day = Number(scope.replace('day-', ''));
+  if (String(scope).startsWith('day-')) {
+    const day = Number(String(scope).replace('day-', ''));
     if (!Number.isNaN(day)) matchFilter.day = day;
   }
 
-  const matches = await Match.find(matchFilter).sort({ day: 1, matchNo: 1 }).lean();
+  const allMatches = await Match.find(matchFilter).sort({ day: 1, matchNo: 1 }).lean();
+  const hasPoolDay1Matches = allMatches.some((m) => m.day === 1 && m.groupNo != null);
+
+  return allMatches.filter((m) => {
+    if (m.day === 1) {
+      // Only consider Match 1 (Bermuda) and Match 2 (Purgatory) in Qualifiers
+      if (m.matchNo !== 1 && m.matchNo !== 2) return false;
+      // Ignore legacy unassigned (groupNo: null) Day 1 matches once pool matches exist
+      if (hasPoolDay1Matches && m.groupNo == null) return false;
+    }
+    return true;
+  });
+}
+
+export async function recomputeEventLeaderboard(eventId, scope = 'overall') {
+  const matches = await getValidLeaderboardMatches(eventId, scope);
   const matchMap = new Map(matches.map((m) => [m._id.toString(), m]));
   const matchIds = matches.map((m) => m._id);
 
@@ -86,15 +101,45 @@ export async function recomputeEventLeaderboard(eventId, scope = 'overall') {
     return [];
   }
 
-  const results = await MatchResult.find({ matchId: { $in: matchIds } })
-    .populate('teamId', 'name tag slug logoUrl region')
-    .lean();
+  const [results, regs] = await Promise.all([
+    MatchResult.find({ matchId: { $in: matchIds } })
+      .populate('teamId', 'name tag slug logoUrl region groupNo')
+      .lean(),
+    Registration.find({ eventId }).select('teamId groupNo answers.poolName').lean(),
+  ]);
+
+  const regPoolMap = new Map();
+  for (const r of regs) {
+    if (!r.teamId) continue;
+    regPoolMap.set(r.teamId.toString(), {
+      groupNo: r.groupNo || null,
+      poolName: r.answers?.poolName || '',
+    });
+  }
 
   const teamMap = new Map();
+  const seenMatchKeys = new Map();
   for (const res of results) {
     if (!res.teamId) continue;
     const tid = res.teamId._id.toString();
     const matchInfo = matchMap.get(res.matchId.toString());
+    const regPool = regPoolMap.get(tid);
+    const resolvedGroupNo = Number(regPool?.groupNo || res.teamId.groupNo || matchInfo?.groupNo || 1);
+    if (matchInfo?.groupNo != null && Number(matchInfo.groupNo) !== resolvedGroupNo) {
+      continue;
+    }
+
+    const mDay = matchInfo?.day || 1;
+    const mNo = matchInfo?.matchNo || 1;
+    const matchKey = `${mDay}-${mNo}`;
+    if (!seenMatchKeys.has(tid)) seenMatchKeys.set(tid, new Set());
+    if (seenMatchKeys.get(tid).has(matchKey)) {
+      continue;
+    }
+    seenMatchKeys.get(tid).add(matchKey);
+
+    const letter = String.fromCharCode(64 + ((resolvedGroupNo - 1) % 26) + 1);
+    const resolvedPoolName = regPool?.poolName || `Pool ${letter}`;
 
     if (!teamMap.has(tid)) {
       teamMap.set(tid, {
@@ -103,6 +148,8 @@ export async function recomputeEventLeaderboard(eventId, scope = 'overall') {
         teamTag: res.teamId.tag,
         teamSlug: res.teamId.slug,
         logoUrl: res.teamId.logoUrl || '',
+        groupNo: resolvedGroupNo,
+        poolName: resolvedPoolName,
         matchesPlayed: 0,
         booyahs: 0,
         placementPoints: 0,
@@ -196,13 +243,8 @@ export async function recomputeEventLeaderboard(eventId, scope = 'overall') {
  * for a given event and optional scope ('overall' or 'day-N').
  */
 export async function computeEventTopPlayers(eventId, scope = 'overall', limit = 10) {
-  const matchFilter = { eventId, status: 'published' };
-  if (String(scope).startsWith('day-')) {
-    const day = Number(String(scope).replace('day-', ''));
-    if (!Number.isNaN(day)) matchFilter.day = day;
-  }
-
-  const matchIds = await Match.find(matchFilter).distinct('_id');
+  const validMatches = await getValidLeaderboardMatches(eventId, scope);
+  const matchIds = validMatches.map((m) => m._id);
   if (matchIds.length === 0) return [];
 
   const results = await MatchResult.find({ matchId: { $in: matchIds } })
@@ -262,6 +304,73 @@ export async function recomputeAllEventScopes(eventId) {
     recomputeEventLeaderboard(eventId, 'day-1'),
     recomputeEventLeaderboard(eventId, 'day-2'),
   ]);
+}
+
+/**
+ * Builds pool-wise leaderboards (Pool A, Pool B, Pool C, ...) from event rows.
+ * Guarantees at least `minPools` (default 3) pools and marks the top `advancingCount` (default 4)
+ * teams in each pool as qualifying for Grand Finals.
+ */
+export async function buildPoolLeaderboards(
+  eventId,
+  rows = [],
+  { minPools = 3, advancingCount = 4 } = {}
+) {
+  const regs = eventId
+    ? await Registration.find({ eventId, status: { $in: ['approved', 'pending', 'waitlist'] } })
+        .populate('teamId', 'groupNo')
+        .select('teamId groupNo')
+        .lean()
+    : [];
+
+  const teamGroupMap = new Map();
+  const poolSquadCounts = new Map();
+  let maxGroupNo = minPools;
+
+  for (const reg of regs) {
+    const tid = reg.teamId?._id?.toString() || reg.teamId?.toString();
+    const gNo = Math.max(1, Number(reg.groupNo || reg.teamId?.groupNo || 1));
+    if (tid) teamGroupMap.set(tid, gNo);
+    poolSquadCounts.set(gNo, (poolSquadCounts.get(gNo) || 0) + 1);
+    if (gNo > maxGroupNo) maxGroupNo = gNo;
+  }
+
+  for (const row of rows) {
+    const gNo = Math.max(1, Number(row.groupNo || teamGroupMap.get(row.teamId) || 1));
+    if (gNo > maxGroupNo) maxGroupNo = gNo;
+  }
+
+  const pools = [];
+  for (let gNo = 1; gNo <= maxGroupNo; gNo += 1) {
+    const letter = String.fromCharCode(64 + ((gNo - 1) % 26) + 1);
+    const poolName = `Pool ${letter}`;
+    const poolRows = rows
+      .filter((r) => {
+        const rowGroup = Math.max(1, Number(r.groupNo || teamGroupMap.get(r.teamId) || 1));
+        return rowGroup === gNo;
+      })
+      .map((r, idx) => {
+        const poolRank = idx + 1;
+        return {
+          ...r,
+          rank: poolRank,
+          groupNo: gNo,
+          poolName,
+          qualified: poolRank <= advancingCount,
+        };
+      });
+
+    pools.push({
+      id: `pool-${letter.toLowerCase()}`,
+      groupNo: gNo,
+      poolName,
+      advancingCount,
+      squadCount: Math.max(poolSquadCounts.get(gNo) || 0, poolRows.length),
+      rows: poolRows,
+    });
+  }
+
+  return pools;
 }
 
 /**
@@ -331,7 +440,17 @@ export async function syncEventResultsWithTeams(eventId) {
   const snapshotHasOrphan = snapshots.some((s) =>
     (s.rows || []).some((row) => !validResultTeamIds.has(String(row.teamId || '')))
   );
-  if (snapshotHasOrphan) {
+  const snapshotHasDuplicateMatchNo = snapshots.some((s) =>
+    (s.rows || []).some((row) => {
+      const hist = Array.isArray(row.matchHistory) ? row.matchHistory : [];
+      const keys = hist.map((h) => `${h.day || 1}-${h.matchNo}`);
+      return (
+        new Set(keys).size !== keys.length ||
+        hist.some((h) => (h.day || 1) === 1 && h.matchNo > 2)
+      );
+    })
+  );
+  if (snapshotHasOrphan || snapshotHasDuplicateMatchNo) {
     await recomputeAllEventScopes(eventId);
   }
 }

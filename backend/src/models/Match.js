@@ -45,7 +45,7 @@ const matchSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-matchSchema.index({ eventId: 1, day: 1, matchNo: 1 }, { unique: true });
+matchSchema.index({ eventId: 1, day: 1, matchNo: 1, groupNo: 1 }, { unique: true });
 
 const matchResultSchema = new mongoose.Schema(
   {

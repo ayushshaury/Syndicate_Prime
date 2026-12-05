@@ -11,6 +11,7 @@ import { Poll, PollOption, PollVote } from '../models/Poll.js';
 import { AuditLog } from '../models/Announcement.js';
 import { recordAudit } from '../services/auditService.js';
 import {
+  buildPoolLeaderboards,
   calculateMatchScore,
   computeEventTopPlayers,
   recomputeAllEventScopes,
@@ -134,6 +135,12 @@ async function buildEventWorkspaceResponse(eventDoc) {
     };
   });
 
+  const [poolOverall, poolDay1, poolDay2] = await Promise.all([
+    buildPoolLeaderboards(eventDoc._id, snapOverall?.rows || [], { minPools: 3, advancingCount: 4 }),
+    buildPoolLeaderboards(eventDoc._id, snapDay1?.rows || [], { minPools: 3, advancingCount: 4 }),
+    buildPoolLeaderboards(eventDoc._id, snapDay2?.rows || [], { minPools: 3, advancingCount: 4 }),
+  ]);
+
   return {
     event,
     teams,
@@ -149,6 +156,11 @@ async function buildEventWorkspaceResponse(eventDoc) {
       overall: snapOverall?.rows || [],
       day1: snapDay1?.rows || [],
       day2: snapDay2?.rows || [],
+    },
+    poolSnapshots: {
+      overall: poolOverall,
+      day1: poolDay1,
+      day2: poolDay2,
     },
     topPlayers,
     polls,
@@ -688,9 +700,20 @@ router.get('/events/:eventId/matches', async (req, res, next) => {
 router.post('/matches', async (req, res, next) => {
   try {
     const { eventId, stage, day, matchNo, map, groupNo = null } = req.body;
-    const existing = await Match.findOne({ eventId, day: Number(day) || 1, matchNo: Number(matchNo) || 1 });
+    const normalizedGroupNo = groupNo ? Number(groupNo) : null;
+    const existing = await Match.findOne({
+      eventId,
+      day: Number(day) || 1,
+      matchNo: Number(matchNo) || 1,
+      groupNo: normalizedGroupNo,
+    });
     if (existing) {
       return res.json({ match: { ...existing.toObject(), id: existing._id.toString() } });
+    }
+    try {
+      await Match.collection.dropIndex('eventId_1_day_1_matchNo_1');
+    } catch {
+      // Legacy index already removed or absent
     }
     const match = await Match.create({
       eventId,
@@ -698,7 +721,7 @@ router.post('/matches', async (req, res, next) => {
       day,
       matchNo,
       map,
-      groupNo: groupNo ? Number(groupNo) : null,
+      groupNo: normalizedGroupNo,
     });
     await recordAudit({
       actorId: req.user._id,
@@ -708,6 +731,105 @@ router.post('/matches', async (req, res, next) => {
       after: { eventId, day, matchNo, map, groupNo },
     });
     return res.status(201).json({ match: { ...match.toObject(), id: match._id.toString() } });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/events/:eventId/matches/setup-qualifiers', async (req, res, next) => {
+  try {
+    const event = await Event.findById(req.params.eventId);
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+
+    try {
+      await Match.collection.dropIndex('eventId_1_day_1_matchNo_1');
+    } catch {
+      // Legacy index already removed or absent
+    }
+
+    const regs = await Registration.find({
+      eventId: event._id,
+      status: { $in: ['approved', 'pending', 'waitlist'] },
+    })
+      .select('groupNo')
+      .lean();
+
+    const maxGroup = regs.reduce((mx, r) => Math.max(mx, Number(r.groupNo) || 1), 3);
+    const created = [];
+
+    const qualifierMatches = [
+      { matchNo: 1, map: 'Bermuda' },
+      { matchNo: 2, map: 'Purgatory' },
+    ];
+
+    for (let groupNo = 1; groupNo <= maxGroup; groupNo += 1) {
+      for (const qm of qualifierMatches) {
+        const existing = await Match.findOne({
+          eventId: event._id,
+          day: 1,
+          matchNo: qm.matchNo,
+          groupNo,
+        });
+        if (!existing) {
+          const match = await Match.create({
+            eventId: event._id,
+            stage: 'Qualifiers',
+            day: 1,
+            matchNo: qm.matchNo,
+            map: qm.map,
+            groupNo,
+          });
+          created.push({ ...match.toObject(), id: match._id.toString() });
+        }
+      }
+    }
+
+    await recordAudit({
+      actorId: req.user._id,
+      action: 'SETUP_QUALIFIER_MATCHES',
+      entity: 'Event',
+      entityId: event._id,
+      after: { pools: maxGroup, createdCount: created.length },
+    });
+
+    return res.json({ createdCount: created.length, pools: maxGroup });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/matches/:matchId', async (req, res, next) => {
+  try {
+    const match = await Match.findById(req.params.matchId);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+
+    const results = await MatchResult.find({ matchId: match._id })
+      .select('playerStats.playerId')
+      .lean();
+    const affectedPlayerIds = new Set();
+    for (const r of results) {
+      for (const ps of r.playerStats || []) {
+        if (ps.playerId) affectedPlayerIds.add(ps.playerId.toString());
+      }
+    }
+
+    await MatchResult.deleteMany({ matchId: match._id });
+    await Match.findByIdAndDelete(match._id);
+
+    if (affectedPlayerIds.size > 0) {
+      await recomputePlayerCareerStats(Array.from(affectedPlayerIds));
+    }
+    await recomputeAllEventScopes(match.eventId);
+
+    await recordAudit({
+      actorId: req.user._id,
+      action: 'DELETE_MATCH',
+      entity: 'Match',
+      entityId: match._id,
+      after: { eventId: match.eventId, day: match.day, matchNo: match.matchNo, groupNo: match.groupNo },
+    });
+
+    return res.json({ deleted: true });
   } catch (error) {
     next(error);
   }

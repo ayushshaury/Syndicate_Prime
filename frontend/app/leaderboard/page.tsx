@@ -2,13 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { LeaderboardTable } from '@/components/LeaderboardTable';
+import { PoolLeaderboardView } from '@/components/PoolLeaderboardView';
 import { LockedLeaderboardView } from '@/components/LockedLeaderboardView';
-import { TopThreePodium } from '@/components/TopThreePodium';
 import { PageShell } from '@/components/PageShell';
 import { Scroll3DReveal } from '@/components/Scroll3D';
 import { apiFetch } from '@/lib/api';
-import { LeaderboardRow } from '@/lib/types';
+import { LeaderboardRow, PoolLeaderboard } from '@/lib/types';
 
 interface TopPlayer {
   playerId: string;
@@ -35,6 +34,8 @@ export default function LeaderboardPage() {
   const [eventTitle, setEventTitle] = useState('');
   const [leaderboardPublished, setLeaderboardPublished] = useState(false);
   const [rows, setRows] = useState<LeaderboardRow[]>([]);
+  const [poolLeaderboards, setPoolLeaderboards] = useState<PoolLeaderboard[]>([]);
+  const [defaultPool, setDefaultPool] = useState('all');
   const [topPlayers, setTopPlayers] = useState<TopPlayer[]>([]);
   const [scope, setScope] = useState('overall');
   const [refreshing, setRefreshing] = useState(false);
@@ -43,7 +44,9 @@ export default function LeaderboardPage() {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const evParam = params.get('event') || params.get('eventSlug') || '';
+    const poolParam = params.get('pool') || '';
     if (evParam) setEventSlug(evParam);
+    if (poolParam) setDefaultPool(poolParam);
   }, []);
 
   const loadLeaderboard = async (selectedScope = scope, selectedEvent = eventSlug) => {
@@ -57,6 +60,7 @@ export default function LeaderboardPage() {
         events?: LeaderboardEventOption[];
         leaderboardPublished?: boolean;
         rows?: LeaderboardRow[];
+        poolLeaderboards?: PoolLeaderboard[];
         topPlayers?: TopPlayer[];
         dbConnected: boolean;
       }>(`/leaderboard?${qs.toString()}`);
@@ -69,6 +73,7 @@ export default function LeaderboardPage() {
           );
           setLeaderboardPublished(published);
           setRows(published ? res.rows || [] : []);
+          setPoolLeaderboards(published ? res.poolLeaderboards || [] : []);
           setTopPlayers(published ? res.topPlayers || [] : []);
           if (!selectedEvent && res.event.slug) {
             setEventSlug(res.event.slug);
@@ -77,6 +82,7 @@ export default function LeaderboardPage() {
           setEventTitle('');
           setLeaderboardPublished(false);
           setRows([]);
+          setPoolLeaderboards([]);
           setTopPlayers([]);
         }
       }
@@ -158,20 +164,14 @@ export default function LeaderboardPage() {
 
         {leaderboardPublished ? (
           <>
-            {rows.length === 0 ? (
-              <div className="sp-hud-glass mt-10 p-10 text-center text-sm text-[var(--sp-muted)]">
-                Leaderboard is live — awaiting first published match results.
-              </div>
-            ) : (
-              <>
-                <Scroll3DReveal delay={0.08} className="mt-8">
-                  <TopThreePodium rows={rows} />
-                </Scroll3DReveal>
-                <Scroll3DReveal delay={0.14} className="mt-8">
-                  <LeaderboardTable rows={rows} searchable />
-                </Scroll3DReveal>
-              </>
-            )}
+            <Scroll3DReveal delay={0.08} className="mt-8">
+              <PoolLeaderboardView
+                poolLeaderboards={poolLeaderboards}
+                rows={rows}
+                searchable
+                defaultPool={defaultPool}
+              />
+            </Scroll3DReveal>
 
             {topPlayers.length > 0 && (
               <Scroll3DReveal delay={0.18} className="mt-12">

@@ -38,15 +38,14 @@ import {
   MAX_SQUADS_PER_POOL,
 } from '@/lib/dominationSeries';
 import { apiFetch } from '@/lib/api';
-import { LeaderboardRow, Team, TournamentEvent } from '@/lib/types';
+import { LeaderboardRow, PoolLeaderboard, Team, TournamentEvent } from '@/lib/types';
 import { PageShell } from './PageShell';
 import { StatusBadge } from './StatusBadge';
 import { LiveCountdown } from './LiveCountdown';
-import { LeaderboardTable } from './LeaderboardTable';
+import { PoolLeaderboardView } from './PoolLeaderboardView';
 import { LockedLeaderboardView } from './LockedLeaderboardView';
 import { LockedPoolsView } from './LockedPoolsView';
 import { LockedTeamsView } from './LockedTeamsView';
-import { TopThreePodium } from './TopThreePodium';
 import { Tilt3DCard } from './Scroll3D';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -69,6 +68,7 @@ export function DominationSeriesHub() {
   const [lbScope, setLbScope] = useState<'qualifiers' | 'finale' | 'overall'>('qualifiers');
   const [leaderboardPublished, setLeaderboardPublished] = useState(false);
   const [rows, setRows] = useState<LeaderboardRow[]>([]);
+  const [poolLeaderboards, setPoolLeaderboards] = useState<PoolLeaderboard[]>([]);
   const [topPlayers, setTopPlayers] = useState<
     Array<{ playerId: string; ign: string; teamTag: string; kills: number; damage: number }>
   >([]);
@@ -97,6 +97,7 @@ export function DominationSeriesHub() {
         leaderboardPublished?: boolean;
         event?: { leaderboardPublished?: boolean } | null;
         rows?: LeaderboardRow[];
+        poolLeaderboards?: PoolLeaderboard[];
         topPlayers?: Array<{
           playerId: string;
           ign: string;
@@ -113,6 +114,7 @@ export function DominationSeriesHub() {
             );
             setLeaderboardPublished(published);
             setRows(published ? res.rows || [] : []);
+            setPoolLeaderboards(published ? res.poolLeaderboards || [] : []);
             setTopPlayers(published ? res.topPlayers || [] : []);
           }
         })
@@ -687,12 +689,13 @@ export function DominationSeriesHub() {
             <div className="ds-reveal-card mt-8">
               {!leaderboardPublished ? (
                 <LockedLeaderboardView />
-              ) : rows.length > 0 ? (
+              ) : (
                 <>
-                  <TopThreePodium rows={rows} />
-                  <div className="mt-6">
-                    <LeaderboardTable rows={rows} searchable />
-                  </div>
+                  <PoolLeaderboardView
+                    poolLeaderboards={poolLeaderboards}
+                    rows={rows}
+                    searchable
+                  />
                   {topPlayers.length > 0 && (
                     <div className="mt-10">
                       <h3
@@ -727,10 +730,6 @@ export function DominationSeriesHub() {
                     </div>
                   )}
                 </>
-              ) : (
-                <div className="sp-hud-glass p-10 text-center text-sm text-[var(--sp-muted)]">
-                  Leaderboard is live — awaiting first published match results.
-                </div>
               )}
             </div>
           </div>

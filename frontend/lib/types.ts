@@ -116,6 +116,9 @@ export interface LeaderboardRow {
   teamTag: string;
   teamSlug: string;
   logoUrl?: string;
+  groupNo?: number;
+  poolName?: string;
+  qualified?: boolean;
   matchesPlayed: number;
   booyahs: number;
   placementPoints: number;
@@ -124,6 +127,15 @@ export interface LeaderboardRow {
   totalDamage?: number;
   totalPoints: number;
   matchHistory?: TeamMatchRecord[];
+}
+
+export interface PoolLeaderboard {
+  id: string;
+  groupNo: number;
+  poolName: string;
+  advancingCount: number;
+  squadCount: number;
+  rows: LeaderboardRow[];
 }
 
 export interface PollOption {

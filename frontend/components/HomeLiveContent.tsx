@@ -5,12 +5,11 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Calendar, Clock, Crown, Flame, ShieldAlert, Sparkles, Trophy, Users } from 'lucide-react';
-import { LeaderboardTable } from '@/components/LeaderboardTable';
+import { PoolLeaderboardView } from '@/components/PoolLeaderboardView';
 import { LockedLeaderboardView } from '@/components/LockedLeaderboardView';
 import { LockedPollView } from '@/components/LockedPollView';
 import { LockedTeamsView } from '@/components/LockedTeamsView';
 import { PollCard } from '@/components/PollCard';
-import { TopThreePodium } from '@/components/TopThreePodium';
 import { apiFetch } from '@/lib/api';
 import {
   DOMINATION_QUALIFIERS_ISO,
@@ -19,7 +18,7 @@ import {
   DOMINATION_SERIES_SLUG,
   getUrgencyFillPercent,
 } from '@/lib/dominationSeries';
-import { LeaderboardRow, Poll, Team, TournamentEvent } from '@/lib/types';
+import { LeaderboardRow, Poll, PoolLeaderboard, Team, TournamentEvent } from '@/lib/types';
 import { Scroll3DReveal, Tilt3DCard } from '@/components/Scroll3D';
 
 const MOCK_EVENT_SLUGS = new Set([
@@ -33,6 +32,7 @@ export function HomeLiveContent() {
   const [featuredEvent, setFeaturedEvent] = useState<TournamentEvent>(DOMINATION_SERIES_EVENT);
   const [dbSynced, setDbSynced] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
+  const [poolLeaderboards, setPoolLeaderboards] = useState<PoolLeaderboard[]>([]);
   const [leaderboardPublished, setLeaderboardPublished] = useState(false);
   const [publishedTeams, setPublishedTeams] = useState<Team[]>([]);
   const [publishedPolls, setPublishedPolls] = useState<Poll[]>([]);
@@ -76,6 +76,7 @@ export function HomeLiveContent() {
           event: { title: string; slug?: string; leaderboardPublished?: boolean } | null;
           leaderboardPublished?: boolean;
           rows?: LeaderboardRow[];
+          poolLeaderboards?: PoolLeaderboard[];
           dbConnected: boolean;
         }>(`/leaderboard?eventSlug=${DOMINATION_SERIES_SLUG}&scope=overall`).then((res) => {
           if (
@@ -89,7 +90,8 @@ export function HomeLiveContent() {
               res.leaderboardPublished ?? res.event.leaderboardPublished
             );
             setLeaderboardPublished(published);
-            setLeaderboard(published ? (res.rows || []).slice(0, 5) : []);
+            setLeaderboard(published ? res.rows || [] : []);
+            setPoolLeaderboards(published ? res.poolLeaderboards || [] : []);
           }
         }),
         apiFetch<{ teams?: Team[]; dbConnected?: boolean }>('/teams').then((res) => {
@@ -390,8 +392,8 @@ export function HomeLiveContent() {
                   Live Leaderboard
                 </h2>
                 <p className="mt-2 max-w-xl text-sm text-[var(--sp-muted)]">
-                  12 placement points for Booyah, 1 point per elimination. Click any
-                  squad row to inspect match-by-match splits.
+                  15 placement points for Booyah, 2 points per elimination. Top 4 teams from each
+                  of the 3 pools qualify for Grand Finals.
                 </p>
               </div>
               <Link
@@ -404,15 +406,14 @@ export function HomeLiveContent() {
             </div>
           </Scroll3DReveal>
 
-          {leaderboardPublished && leaderboard.length > 0 ? (
-            <>
-              <Scroll3DReveal delay={0.08} rotateX={14} className="mt-10">
-                <TopThreePodium rows={leaderboard} />
-              </Scroll3DReveal>
-              <Scroll3DReveal delay={0.14} rotateX={10} className="mt-6">
-                <LeaderboardTable rows={leaderboard} compact />
-              </Scroll3DReveal>
-            </>
+          {leaderboardPublished && (poolLeaderboards.length > 0 || leaderboard.length > 0) ? (
+            <Scroll3DReveal delay={0.08} className="mt-10">
+              <PoolLeaderboardView
+                poolLeaderboards={poolLeaderboards}
+                rows={leaderboard}
+                compact
+              />
+            </Scroll3DReveal>
           ) : (
             <Scroll3DReveal delay={0.08} className="mt-10">
               <LockedLeaderboardView compact />
