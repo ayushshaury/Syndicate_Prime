@@ -77,9 +77,12 @@ export function AdminPoolsManager({
           teamsPerPool: Number(maxPerPool) || 12,
         }),
       });
+      setManualPoolCount(
+        Math.max(1, Math.ceil(Math.max(1, teams.length) / (Number(maxPerPool) || 12)))
+      );
       setSwapSourceTeamId(null);
       setMessage(
-        'Randomized pools across all squads. Adjust any team below if needed and click Save Layout.'
+        'Randomized all teams fairly across all pools and synced across the platform.'
       );
       onRefresh();
     } catch (err) {
@@ -242,7 +245,7 @@ export function AdminPoolsManager({
               className="sp-clay-pill cursor-pointer px-4 py-2 text-[11px] font-bold uppercase tracking-wider disabled:opacity-50"
             >
               <Shuffle className="h-3.5 w-3.5" />
-              Randomize All
+              Randomize All Teams
             </button>
           </div>
 

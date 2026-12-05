@@ -397,6 +397,8 @@ router.post('/events/:eventId/pools/allocate', async (req, res, next) => {
       await event.save();
     }
 
+    await recomputeAllEventScopes(event._id);
+
     await recordAudit({
       actorId: req.user._id,
       action: mode === 'randomize' ? 'RANDOMIZE_EVENT_POOLS' : 'MANUAL_UPDATE_EVENT_POOLS',
