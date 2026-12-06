@@ -690,50 +690,12 @@ export function DominationSeriesHub() {
               {!leaderboardPublished ? (
                 <LockedLeaderboardView />
               ) : (
-                <>
-                  <PoolLeaderboardView
-                    poolLeaderboards={poolLeaderboards}
-                    rows={rows}
-                    searchable
-                  />
-                  {topPlayers.length > 0 && (
-                    <div className="mt-10">
-                      <h3
-                        className="text-xl font-bold uppercase tracking-[0.08em] text-white"
-                        style={{ fontFamily: 'var(--font-heading)' }}
-                      >
-                        TOP <span className="text-[var(--sp-red)]">FRAGGERS</span>
-                      </h3>
-                      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                        {topPlayers.slice(0, 5).map((p, idx) => (
-                          <Tilt3DCard key={p.playerId}>
-                            <div className="sp-card sp-bracket-tl p-4">
-                              <div className="flex items-center justify-between text-xs">
-                                <span
-                                  className={`font-numeric font-bold ${
-                                    idx === 0 ? 'text-[var(--sp-red)]' : 'text-white'
-                                  }`}
-                                >
-                                  #{idx + 1}
-                                </span>
-                                <span className="font-numeric text-[var(--sp-muted)]">
-                                  [{p.teamTag}]
-                                </span>
-                              </div>
-                              <p className="mt-2 truncate font-bold text-white">{p.ign}</p>
-                              <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2 font-numeric text-xs">
-                                <span className="font-bold text-[var(--sp-red)]">
-                                  {p.kills} Kills
-                                </span>
-                                <span className="text-[var(--sp-muted)]">{p.damage} DMG</span>
-                              </div>
-                            </div>
-                          </Tilt3DCard>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </>
+                <PoolLeaderboardView
+                  poolLeaderboards={poolLeaderboards}
+                  rows={rows}
+                  topPlayers={topPlayers}
+                  searchable
+                />
               )}
             </div>
           </div>

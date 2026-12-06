@@ -10,13 +10,26 @@ import {
   useSpring,
   useTransform,
 } from 'framer-motion';
-import { Crown, Skull } from 'lucide-react';
+import { Crown, Crosshair, Skull } from 'lucide-react';
 import { LeaderboardRow, PoolLeaderboard } from '@/lib/types';
 import { LeaderboardTable } from './LeaderboardTable';
+
+export interface TopPlayerEntry {
+  playerId: string;
+  ign: string;
+  realName?: string;
+  teamName?: string;
+  teamTag: string;
+  teamSlug?: string;
+  kills: number;
+  damage: number;
+  matchesPlayed?: number;
+}
 
 interface PoolLeaderboardViewProps {
   poolLeaderboards?: PoolLeaderboard[];
   rows?: LeaderboardRow[];
+  topPlayers?: TopPlayerEntry[];
   compact?: boolean;
   searchable?: boolean;
   defaultPool?: string;
@@ -238,6 +251,7 @@ function TopFourQualifiersGrid({
 export function PoolLeaderboardView({
   poolLeaderboards,
   rows = [],
+  topPlayers = [],
   compact = false,
   searchable = false,
   defaultPool = 'all',
@@ -259,14 +273,19 @@ export function PoolLeaderboardView({
 
   const tabs = useMemo(
     () => [
-      { id: 'all', label: `All ${pools.length} Pools`, count: null as number | null },
-      ...pools.map((p) => ({
-        id: String(p.groupNo),
-        label: p.poolName,
-        count: p.rows.length,
-      })),
+      { id: 'all', label: pools.length === 1 ? pools[0].poolName : `All ${pools.length} Pools`, count: pools.length === 1 ? pools[0].rows.length : (null as number | null) },
+      ...(pools.length > 1
+        ? pools.map((p) => ({
+            id: String(p.groupNo),
+            label: p.poolName,
+            count: p.rows.length,
+          }))
+        : []),
+      ...(topPlayers.length > 0
+        ? [{ id: 'fraggers', label: 'Top Fraggers', count: topPlayers.length }]
+        : []),
     ],
-    [pools]
+    [pools, topPlayers.length]
   );
 
   return (
@@ -358,7 +377,89 @@ export function PoolLeaderboardView({
           transition={{ type: 'spring', stiffness: 320, damping: 28 }}
           className="space-y-12"
         >
-          {visiblePools.map((pool) => {
+          {selectedPool === 'fraggers' ? (
+            <section className="relative">
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-[#780e1c]/45 pb-3">
+                <div className="flex items-baseline gap-3">
+                  <h3
+                    className="flex items-center gap-2.5 text-2xl font-extrabold uppercase tracking-[0.06em] text-white md:text-3xl"
+                    style={{ fontFamily: 'var(--font-heading)' }}
+                  >
+                    <Crosshair className="h-5 w-5 text-[var(--sp-red)]" />
+                    TOP <span className="text-[var(--sp-red)]">FRAGGERS</span>
+                  </h3>
+                  <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--sp-muted)]">
+                    Individual Elimination Leaders
+                  </span>
+                </div>
+                <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--sp-red)]">
+                  Ranked by Kills &amp; Damage
+                </span>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                {topPlayers.map((p, idx) => {
+                  const isFirst = idx === 0;
+                  return (
+                    <motion.div
+                      key={p.playerId}
+                      initial={{ opacity: 0, y: 18, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{
+                        type: 'spring',
+                        stiffness: 340,
+                        damping: 24,
+                        delay: idx * 0.04,
+                      }}
+                      whileHover={{ y: -5, scale: 1.02 }}
+                      className={`sp-survivor-glass relative rounded-xl border p-4 ${
+                        isFirst
+                          ? 'border-[var(--sp-red)]/70 shadow-[0_12px_32px_rgba(255,40,70,0.2)]'
+                          : 'border-white/10 hover:border-[var(--sp-red)]/45'
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -bottom-2 right-2 select-none font-display text-5xl leading-none text-white/[0.04]"
+                      >
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <div className="relative z-10 flex items-center justify-between text-xs">
+                        <span
+                          className={`font-numeric font-extrabold ${
+                            isFirst ? 'text-[var(--sp-red)]' : 'text-white'
+                          }`}
+                        >
+                          #{String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span className="font-numeric text-[10px] font-bold text-[var(--sp-red)]">
+                          [{p.teamTag}]
+                        </span>
+                      </div>
+                      <p
+                        className="relative z-10 mt-2.5 truncate text-base font-bold uppercase text-white"
+                        style={{ fontFamily: 'var(--font-heading)' }}
+                      >
+                        {p.ign}
+                      </p>
+                      {p.realName && p.realName.toLowerCase() !== p.ign.toLowerCase() && (
+                        <p className="relative z-10 truncate text-[11px] text-[var(--sp-muted)]">
+                          {p.realName}
+                        </p>
+                      )}
+                      <div className="relative z-10 mt-3 flex items-center justify-between border-t border-white/[0.08] pt-2.5 font-numeric text-xs">
+                        <span className="font-extrabold text-[var(--sp-red)]">
+                          {p.kills} Kills
+                        </span>
+                        <span className="text-[var(--sp-muted)]">{p.damage} DMG</span>
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </section>
+          ) : (
+            visiblePools.map((pool) => {
             const advancing = pool.advancingCount || 4;
             const displayRows =
               compact && selectedPool === 'all' ? pool.rows.slice(0, 6) : pool.rows;
@@ -414,7 +515,8 @@ export function PoolLeaderboardView({
                 )}
               </section>
             );
-          })}
+          })
+          )}
         </motion.div>
       </AnimatePresence>
     </div>

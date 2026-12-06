@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Calendar, Clock, Crown, Flame, ShieldAlert, Sparkles, Trophy, Users } from 'lucide-react';
-import { PoolLeaderboardView } from '@/components/PoolLeaderboardView';
+import { PoolLeaderboardView, TopPlayerEntry } from '@/components/PoolLeaderboardView';
 import { LockedLeaderboardView } from '@/components/LockedLeaderboardView';
 import { LockedPollView } from '@/components/LockedPollView';
 import { LockedTeamsView } from '@/components/LockedTeamsView';
@@ -33,6 +33,7 @@ export function HomeLiveContent() {
   const [dbSynced, setDbSynced] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
   const [poolLeaderboards, setPoolLeaderboards] = useState<PoolLeaderboard[]>([]);
+  const [topPlayers, setTopPlayers] = useState<TopPlayerEntry[]>([]);
   const [leaderboardPublished, setLeaderboardPublished] = useState(false);
   const [publishedTeams, setPublishedTeams] = useState<Team[]>([]);
   const [publishedPolls, setPublishedPolls] = useState<Poll[]>([]);
@@ -77,6 +78,7 @@ export function HomeLiveContent() {
           leaderboardPublished?: boolean;
           rows?: LeaderboardRow[];
           poolLeaderboards?: PoolLeaderboard[];
+          topPlayers?: TopPlayerEntry[];
           dbConnected: boolean;
         }>(`/leaderboard?eventSlug=${DOMINATION_SERIES_SLUG}&scope=overall`).then((res) => {
           if (
@@ -92,6 +94,7 @@ export function HomeLiveContent() {
             setLeaderboardPublished(published);
             setLeaderboard(published ? res.rows || [] : []);
             setPoolLeaderboards(published ? res.poolLeaderboards || [] : []);
+            setTopPlayers(published ? res.topPlayers || [] : []);
           }
         }),
         apiFetch<{ teams?: Team[]; dbConnected?: boolean }>('/teams').then((res) => {
@@ -411,6 +414,7 @@ export function HomeLiveContent() {
               <PoolLeaderboardView
                 poolLeaderboards={poolLeaderboards}
                 rows={leaderboard}
+                topPlayers={topPlayers}
                 compact
               />
             </div>

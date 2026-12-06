@@ -1448,45 +1448,9 @@ export default function DominationSeriesAdminPage() {
           <PoolLeaderboardView
             poolLeaderboards={currentPoolLeaderboards}
             rows={currentLbRows}
+            topPlayers={workspace?.topPlayers || []}
             searchable
           />
-
-          {(workspace?.topPlayers || []).length > 0 && (
-            <div className="sp-card !transform-none overflow-hidden">
-              <div className="border-b border-white/10 px-5 py-3.5">
-                <h3 className="font-heading text-sm text-white">
-                  TOP <span className="text-[var(--sp-red)]">FRAGGERS</span>
-                </h3>
-              </div>
-              <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
-                {(workspace?.topPlayers || []).slice(0, 5).map((p, idx) => (
-                  <div
-                    key={p.playerId}
-                    className="rounded-lg border border-white/10 bg-[#080607]/85 p-3.5"
-                  >
-                    <div className="flex items-center justify-between text-xs">
-                      <span
-                        className={`font-numeric font-bold ${
-                          idx === 0 ? 'text-[var(--sp-red)]' : 'text-white'
-                        }`}
-                      >
-                        #{idx + 1}
-                      </span>
-                      <span className="font-numeric text-[var(--sp-muted)]">[{p.teamTag}]</span>
-                    </div>
-                    <p className="mt-1.5 truncate font-semibold text-white">{p.ign}</p>
-                    {p.realName && p.realName.toLowerCase() !== p.ign.toLowerCase() && (
-                      <p className="truncate text-[10px] text-[var(--sp-muted)]">{p.realName}</p>
-                    )}
-                    <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 font-numeric text-xs">
-                      <span className="font-bold text-[var(--sp-red)]">{p.kills} K</span>
-                      <span className="text-[var(--sp-muted)]">{p.damage} DMG</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       )}
 

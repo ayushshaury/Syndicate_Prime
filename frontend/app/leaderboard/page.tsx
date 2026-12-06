@@ -168,44 +168,11 @@ export default function LeaderboardPage() {
               <PoolLeaderboardView
                 poolLeaderboards={poolLeaderboards}
                 rows={rows}
+                topPlayers={topPlayers}
                 searchable
                 defaultPool={defaultPool}
               />
             </div>
-
-            {topPlayers.length > 0 && (
-              <div className="mt-12">
-                <h2 className="font-heading text-2xl text-white">
-                  TOP <span className="text-[var(--sp-red)]">FRAGGERS</span>
-                </h2>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                  {topPlayers.slice(0, 5).map((p, idx) => (
-                    <div key={p.playerId} className="sp-card sp-bracket-tl p-4">
-                      <div className="flex items-center justify-between text-xs">
-                        <span
-                          className={`font-numeric font-bold ${
-                            idx === 0 ? 'text-[var(--sp-red)]' : 'text-white'
-                          }`}
-                        >
-                          #{idx + 1}
-                        </span>
-                        <span className="font-numeric text-[var(--sp-muted)]">
-                          [{p.teamTag}]
-                        </span>
-                      </div>
-                      <p className="mt-2 truncate font-bold text-white">{p.ign}</p>
-                      {p.realName && p.realName.toLowerCase() !== p.ign.toLowerCase() && (
-                        <p className="truncate text-[11px] text-[var(--sp-muted)]">{p.realName}</p>
-                      )}
-                      <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2 font-numeric text-xs">
-                        <span className="font-bold text-[var(--sp-red)]">{p.kills} Kills</span>
-                        <span className="text-[var(--sp-muted)]">{p.damage} DMG</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </>
         ) : (
           <div className="mt-8">
