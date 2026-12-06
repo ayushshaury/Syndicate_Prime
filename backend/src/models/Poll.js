@@ -98,13 +98,20 @@ const pollVoteSchema = new mongoose.Schema(
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      default: null,
+    },
+    voterKey: {
+      type: String,
+      default: null,
     },
   },
   { timestamps: true }
 );
 
-pollVoteSchema.index({ pollId: 1, userId: 1 }, { unique: true });
+pollVoteSchema.index(
+  { pollId: 1, voterKey: 1 },
+  { unique: true, partialFilterExpression: { voterKey: { $type: 'string' } } }
+);
 
 export const Poll = mongoose.models.Poll || mongoose.model('Poll', pollSchema);
 export const PollOption =

@@ -435,7 +435,13 @@ export default function DominationSeriesAdminPage() {
 
 
   const handleGenerateTeamPoll = async () => {
-    if (!event || teams.length < 2) return;
+    if (!event) return;
+    const poolOptions =
+      finalsQualifiers.length >= 2
+        ? finalsQualifiers.map((f) => `${f.teamName} [${f.teamTag}]`)
+        : teams.slice(0, 24).map((t) => `${t.name} [${t.tag}]`);
+    if (poolOptions.length < 2) return;
+
     setBusyAction(true);
     try {
       await apiFetch('/admin/polls', {
@@ -443,15 +449,26 @@ export default function DominationSeriesAdminPage() {
         body: JSON.stringify({
           eventId: event.id,
           type: 'prediction',
-          question: 'Domination Series: Which squad takes #1 Champion?',
+          question:
+            finalsQualifiers.length >= 2
+              ? 'BLOODBATH GRAND FINALS: Which of the 12 Survivors will claim the Crown?'
+              : 'Domination Series: Which squad takes #1 Champion?',
           endsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
           resultVisibility: 'live',
           pinned: true,
-          options: teams.slice(0, 24).map((t) => `${t.name} (${t.tag})`),
+          options: poolOptions,
         }),
       });
+      await apiFetch(`/admin/events/${event.id}/polls/publish`, {
+        method: 'POST',
+        body: JSON.stringify({ pollsPublished: true }),
+      });
       await loadWorkspace();
-      setStatusFeedback('Generated prediction poll from registered squads.');
+      setStatusFeedback(
+        finalsQualifiers.length >= 2
+          ? `Launched & published Grand Finals Winner Poll with all ${poolOptions.length} qualifying teams!`
+          : 'Generated & published prediction poll from registered squads.'
+      );
     } finally {
       setBusyAction(false);
     }
@@ -1656,12 +1673,14 @@ export default function DominationSeriesAdminPage() {
 
             <button
               type="button"
-              disabled={busyAction || teams.length < 2}
+              disabled={busyAction || (finalsQualifiers.length < 2 && teams.length < 2)}
               onClick={handleGenerateTeamPoll}
-              className="sp-btn-secondary w-full !rounded-lg !py-2 !text-[11px] disabled:opacity-40"
+              className="sp-clay-pill w-full cursor-pointer !py-2.5 !text-[11px] disabled:opacity-40"
             >
               <Plus className="h-3.5 w-3.5" />
-              Auto-Generate Winner Poll ({teams.length} Teams)
+              {finalsQualifiers.length >= 2
+                ? `Auto-Generate Finals Winner Poll (${finalsQualifiers.length} Qualified Teams)`
+                : `Auto-Generate Winner Poll (${teams.length} Teams)`}
             </button>
 
             <div className="space-y-3 border-t border-white/10 pt-4">

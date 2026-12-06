@@ -1,27 +1,39 @@
 'use client';
 
 import React, { useEffect, useId, useState } from 'react';
-import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Crown, Flame, Share2, Skull, Vote } from 'lucide-react';
 import { Poll } from '@/lib/types';
 import { apiFetch } from '@/lib/api';
-import { useAuth } from './AuthProvider';
+
+function getGuestVoterId(): string {
+  if (typeof window === 'undefined') return 'ssr';
+  const key = 'sp_voter_id';
+  let id = window.localStorage.getItem(key);
+  if (!id) {
+    id =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `v_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    window.localStorage.setItem(key, id);
+  }
+  return id;
+}
 
 const BLOOD_BURST_SHARDS = [
   { x: -130, y: -78, color: '#ff2846', size: 8, rot: -35 },
   { x: -85, y: -118, color: '#b8071e', size: 7, rot: 25 },
   { x: -28, y: -135, color: '#ff526b', size: 9, rot: -15 },
-  { x: 32, y: -130, color: '#ffb020', size: 7, rot: 40 },
+  { x: 32, y: -130, color: '#f5ede6', size: 7, rot: 40 },
   { x: 92, y: -110, color: '#ff2846', size: 8, rot: -55 },
   { x: 136, y: -70, color: '#9e0418', size: 7, rot: 20 },
   { x: -145, y: 10, color: '#b8071e', size: 7, rot: -80 },
   { x: 146, y: 14, color: '#ff2846', size: 8, rot: 75 },
-  { x: -112, y: 78, color: '#ffb020', size: 6, rot: 45 },
+  { x: -112, y: 78, color: '#b8071e', size: 6, rot: 45 },
   { x: -46, y: 98, color: '#ff2846', size: 8, rot: -20 },
   { x: 52, y: 96, color: '#b8071e', size: 7, rot: 30 },
   { x: 118, y: 74, color: '#ff526b', size: 7, rot: -40 },
-  { x: -64, y: -42, color: '#ffb020', size: 5, rot: 15 },
+  { x: -64, y: -42, color: '#f5ede6', size: 5, rot: 15 },
   { x: 68, y: -38, color: '#ff2846', size: 6, rot: -25 },
   { x: -16, y: 112, color: '#9e0418', size: 7, rot: 10 },
   { x: 18, y: -76, color: '#ff7084', size: 5, rot: 55 },
@@ -34,7 +46,6 @@ export function PollCard({
   poll: Poll;
   light?: boolean;
 }) {
-  const { user } = useAuth();
   const prefersReducedMotion = useReducedMotion();
   const rawId = useId().replace(/:/g, '');
   const cardDripGradId = `spPollDrip-${rawId}`;
@@ -47,9 +58,20 @@ export function PollCard({
   const [error, setError] = useState('');
 
   useEffect(() => {
-    setPoll(initialPoll);
-    if ((initialPoll.userOptionIds || []).length > 0) {
-      setSelected(initialPoll.userOptionIds);
+    let localVoted: string[] = [];
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem(`sp_poll_vote_${initialPoll.id}`);
+        if (raw) localVoted = JSON.parse(raw);
+      } catch {
+        // ignore storage parse error
+      }
+    }
+    const mergedUserIds =
+      (initialPoll.userOptionIds || []).length > 0 ? initialPoll.userOptionIds : localVoted;
+    setPoll({ ...initialPoll, userOptionIds: mergedUserIds });
+    if (mergedUserIds.length > 0) {
+      setSelected(mergedUserIds);
     }
   }, [initialPoll]);
 
@@ -74,14 +96,22 @@ export function PollCard({
   };
 
   const handleVote = async () => {
-    if (!user || !selected.length || submitting) return;
+    if (!selected.length || submitting) return;
     setSubmitting(true);
     setError('');
     try {
+      const voterId = getGuestVoterId();
       await apiFetch(`/polls/${poll.id}/vote`, {
         method: 'POST',
-        body: JSON.stringify({ optionIds: selected }),
+        body: JSON.stringify({ optionIds: selected, voterId }),
       });
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(`sp_poll_vote_${poll.id}`, JSON.stringify(selected));
+        } catch {
+          // ignore storage quota
+        }
+      }
       const updatedTotal = poll.totalVotes + 1;
       setPoll((prev) => ({
         ...prev,
@@ -244,7 +274,7 @@ export function PollCard({
                 initial={{ scale: 0.2, opacity: 0.85 }}
                 animate={{ scale: 2.3, opacity: 0 }}
                 transition={{ duration: 0.75, delay: 0.08, ease: 'easeOut' }}
-                className="absolute inset-0 block h-24 w-24 rounded-full border border-[#ffb020]"
+                className="absolute inset-0 block h-24 w-24 rounded-full border border-[#f5ede6]/70"
               />
 
               {/* Central Stamped Skull Emblem */}
@@ -296,8 +326,8 @@ export function PollCard({
             {poll.type.replace('_', ' ')} Poll
           </span>
           {!poll.isClosed && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#ffb020]/35 bg-[#ffb020]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#ffb020]">
-              <Flame className="h-2.5 w-2.5" />
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#ff2846]/45 bg-[#240409] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#f5ede6]">
+              <Flame className="h-2.5 w-2.5 text-[#ff2846]" />
               Live
             </span>
           )}
@@ -306,7 +336,7 @@ export function PollCard({
         <div className="flex items-center gap-2.5">
           <motion.span
             key={poll.totalVotes}
-            initial={prefersReducedMotion ? undefined : { scale: 1.2, color: '#ffb020' }}
+            initial={prefersReducedMotion ? undefined : { scale: 1.2, color: '#ff2846' }}
             animate={{ scale: 1, color: '#b5a2a0' }}
             transition={{ duration: 0.35 }}
             className="font-numeric inline-flex items-center gap-1 text-xs font-semibold"
@@ -398,8 +428,8 @@ export function PollCard({
                   </span>
                   <span className="truncate">{opt.label}</span>
                   {isLeader && (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#ffb020]/45 bg-[#ffb020]/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#ffb020]">
-                      <Crown className="h-2.5 w-2.5" />
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#ff2846]/55 bg-[#2a0409] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#f5ede6]">
+                      <Crown className="h-2.5 w-2.5 text-[#ff2846]" />
                       Leading
                     </span>
                   )}
@@ -411,7 +441,7 @@ export function PollCard({
                     initial={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
                     animate={{ opacity: 1, y: 0 }}
                     className={`font-numeric shrink-0 text-xs font-bold ${
-                      isPicked ? 'text-[#ffb020]' : 'text-[#ff4d63]'
+                      isPicked ? 'text-white' : 'text-[#ff4d63]'
                     }`}
                   >
                     {opt.percentage}%
@@ -427,15 +457,7 @@ export function PollCard({
 
       {/* Action / Status Footer */}
       <div className="relative z-10 mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#780e1c]/35 pt-4">
-        {!user ? (
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#ffb020] hover:text-white"
-          >
-            <Skull className="h-3.5 w-3.5 text-[#ff2846]" />
-            Sign in to cast your vote &rarr;
-          </Link>
-        ) : hasVoted ? (
+        {hasVoted ? (
           justVoted ? (
             <motion.div
               initial={!prefersReducedMotion ? { scale: 0.75, opacity: 0 } : false}

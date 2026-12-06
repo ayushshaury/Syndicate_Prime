@@ -37,9 +37,16 @@ router.get('/polls', optionalAuth, async (req, res, next) => {
     const polls = await Poll.find(pollFilter).sort({ pinned: -1, createdAt: -1 }).lean();
     const pollIds = polls.map((p) => p._id);
 
+    const voterId = req.headers['x-voter-id'] || req.query.voterId || '';
+    const voterKey = req.user
+      ? `user:${req.user._id.toString()}`
+      : voterId
+      ? `guest:${String(voterId).slice(0, 80)}`
+      : null;
+
     const options = await PollOption.find({ pollId: { $in: pollIds } }).lean();
-    const userVotes = req.user
-      ? await PollVote.find({ pollId: { $in: pollIds }, userId: req.user._id }).lean()
+    const userVotes = voterKey
+      ? await PollVote.find({ pollId: { $in: pollIds }, voterKey }).lean()
       : [];
 
     const voteMap = new Map(userVotes.map((v) => [v.pollId.toString(), v.optionIds.map(String)]));
@@ -82,7 +89,7 @@ router.get('/polls', optionalAuth, async (req, res, next) => {
 
 router.post(
   '/polls/:id/vote',
-  requireAuth,
+  optionalAuth,
   validateBody(votePollSchema),
   async (req, res, next) => {
     try {
@@ -101,7 +108,18 @@ router.post(
           .json({ error: `You may select at most ${poll.maxChoices || 1} option(s).` });
       }
 
-      const existing = await PollVote.findOne({ pollId: poll._id, userId: req.user._id });
+      try {
+        await PollVote.collection.dropIndex('pollId_1_userId_1');
+      } catch {
+        // Legacy index already removed or absent
+      }
+
+      const rawVoterId = req.body?.voterId || req.headers['x-voter-id'] || '';
+      const voterKey = req.user
+        ? `user:${req.user._id.toString()}`
+        : `guest:${String(rawVoterId || req.ip || 'anon').slice(0, 80)}`;
+
+      const existing = await PollVote.findOne({ pollId: poll._id, voterKey });
       if (existing) {
         return res.status(409).json({ error: 'You have already voted in this poll.' });
       }
@@ -117,7 +135,8 @@ router.post(
       await PollVote.create({
         pollId: poll._id,
         optionIds,
-        userId: req.user._id,
+        userId: req.user?._id || null,
+        voterKey,
       });
 
       await PollOption.updateMany(
