@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Crown, Layers, RefreshCw, Search, Trophy, Users } from 'lucide-react';
+import { ArrowRight, Crown, Layers, RefreshCw, Search, Trophy } from 'lucide-react';
 import { LockedPoolsView } from '@/components/LockedPoolsView';
 import { PageShell } from '@/components/PageShell';
 import { Scroll3DReveal, Tilt3DCard } from '@/components/Scroll3D';
@@ -20,7 +20,7 @@ export default function PoolsPage() {
   const [pools, setPools] = useState<EventPool[]>([]);
   const [poolLeaderboards, setPoolLeaderboards] = useState<PoolLeaderboard[]>([]);
   const [poolsPublished, setPoolsPublished] = useState(false);
-  const [activePoolId, setActivePoolId] = useState<string>('all');
+  const [activePoolId, setActivePoolId] = useState<string>('finals');
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -46,9 +46,12 @@ export default function PoolsPage() {
       }
 
       if (lbRes.status === 'fulfilled' && lbRes.value.dbConnected) {
-        setPoolLeaderboards(
-          lbRes.value.leaderboardPublished ? lbRes.value.poolLeaderboards || [] : []
-        );
+        const lbs = lbRes.value.leaderboardPublished ? lbRes.value.poolLeaderboards || [] : [];
+        setPoolLeaderboards(lbs);
+        const hasFinals = lbs.some((pl) => pl.rows && pl.rows.length > 0);
+        if (!hasFinals) {
+          setActivePoolId((prev) => (prev === 'finals' ? 'all' : prev));
+        }
       }
     } catch {
       // keep current state on transient refresh error
@@ -73,8 +76,31 @@ export default function PoolsPage() {
   }, [loadPools]);
 
   const query = search.trim().toLowerCase();
+  const finalsSquads = poolLeaderboards
+    .flatMap((pl) =>
+      pl.rows.slice(0, pl.advancingCount || 4).map((r) => ({
+        ...r,
+        sourcePool: pl.poolName,
+      }))
+    )
+    .sort((a, b) =>
+      b.totalPoints !== a.totalPoints ? b.totalPoints - a.totalPoints : b.kills - a.kills
+    );
+  const filteredFinalsSquads = query
+    ? finalsSquads.filter(
+        (s) =>
+          s.teamName.toLowerCase().includes(query) ||
+          s.teamTag.toLowerCase().includes(query) ||
+          s.sourcePool.toLowerCase().includes(query)
+      )
+    : finalsSquads;
+
   const basePools =
-    activePoolId === 'all' ? pools : pools.filter((pool) => pool.id === activePoolId);
+    activePoolId === 'all'
+      ? pools
+      : activePoolId === 'finals'
+      ? []
+      : pools.filter((pool) => pool.id === activePoolId);
   const visiblePools = query
     ? basePools
         .map((pool) => ({
@@ -88,8 +114,6 @@ export default function PoolsPage() {
         }))
         .filter((pool) => pool.teams.length > 0)
     : basePools;
-
-  const totalSquadsInPools = pools.reduce((sum, p) => sum + p.squadCount, 0);
 
   return (
     <PageShell>
@@ -137,45 +161,18 @@ export default function PoolsPage() {
 
         {poolsPublished && pools.length > 0 ? (
           <>
-            <Scroll3DReveal delay={0.05} className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-lg border border-white/10 bg-[#0d080a] p-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#ffb020]">
-                  Active Pools
-                </p>
-                <p className="font-numeric mt-1 flex items-center gap-2 text-2xl font-bold text-white">
-                  <Layers className="h-4 w-4 text-[var(--sp-red)]" />
-                  {pools.length}
-                </p>
-              </div>
-              <div className="rounded-lg border border-white/10 bg-[#0d080a] p-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--sp-muted)]">
-                  Assigned Squads
-                </p>
-                <p className="font-numeric mt-1 flex items-center gap-2 text-2xl font-bold text-white">
-                  <Users className="h-4 w-4 text-[#ffb020]" />
-                  {totalSquadsInPools}
-                </p>
-              </div>
-              <div className="rounded-lg border border-white/10 bg-[#0d080a] p-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--sp-muted)]">
-                  Pool Cap
-                </p>
-                <p className="font-numeric mt-1 text-2xl font-bold text-white">
-                  {event.maxTeamsPerPool || MAX_SQUADS_PER_POOL} / Pool
-                </p>
-              </div>
-              <div className="rounded-lg border border-white/10 bg-[#0d080a] p-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--sp-red)]">
-                  Finals Cut
-                </p>
-                <p className="font-numeric mt-1 flex items-center gap-2 text-2xl font-bold text-white">
-                  <Trophy className="h-4 w-4 text-[var(--sp-red)]" />
-                  Top {FINALS_QUALIFIER_SLOTS}
-                </p>
-              </div>
-            </Scroll3DReveal>
-
-            <div className="mt-6 flex flex-wrap gap-2">
+            <div className="mt-8 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setActivePoolId('finals')}
+                className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] transition-all ${
+                  activePoolId === 'finals'
+                    ? 'sp-clay-pill'
+                    : 'border border-[var(--sp-red)]/50 bg-[#1a0509] text-white hover:border-[var(--sp-red)]'
+                }`}
+              >
+                Finals Pool ({finalsSquads.length}/{FINALS_QUALIFIER_SLOTS})
+              </button>
               <button
                 type="button"
                 onClick={() => setActivePoolId('all')}
@@ -203,7 +200,77 @@ export default function PoolsPage() {
               ))}
             </div>
 
-            {visiblePools.length === 0 ? (
+            {(activePoolId === 'all' || activePoolId === 'finals') && (
+              <div className="mt-8">
+                <div className="sp-survivor-glass rounded-2xl border border-[var(--sp-red)]/55 p-6 shadow-[0_18px_50px_rgba(0,0,0,0.55)]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                    <div className="flex items-center gap-3">
+                      <Trophy className="h-5 w-5 text-[var(--sp-red)]" />
+                      <div>
+                        <h2
+                          className="text-xl font-bold uppercase tracking-[0.1em] text-white md:text-2xl"
+                          style={{ fontFamily: 'var(--font-heading)' }}
+                        >
+                          GRAND FINALS <span className="text-[var(--sp-red)]">POOL</span>
+                        </h2>
+                        <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--sp-muted)]">
+                          Tonight &middot; 7:00 PM &middot; Top 4 from Pool A, Pool B &amp; Pool C
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--sp-red)]/50 bg-[#25050a] px-3 py-1 font-numeric text-[10px] font-bold uppercase tracking-wider text-white">
+                        <span className="sp-blood-dot h-1.5 w-1.5 rounded-full bg-[var(--sp-red)]" />
+                        {finalsSquads.length}/{FINALS_QUALIFIER_SLOTS} Qualified
+                      </span>
+                      <Link
+                        href="/leaderboard"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--sp-red)] hover:underline"
+                      >
+                        Standings
+                        <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  </div>
+
+                  {filteredFinalsSquads.length === 0 ? (
+                    <div className="mt-5 rounded-xl border border-dashed border-[var(--sp-red)]/35 bg-[#080607]/70 p-6 text-center text-xs text-[var(--sp-muted)]">
+                      {finalsSquads.length === 0
+                        ? 'Grand Finals Pool will lock in the Top 4 squads from Pool A, Pool B, and Pool C once Qualifier standings are published.'
+                        : `No Grand Finals squads match "${search}".`}
+                    </div>
+                  ) : (
+                    <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {filteredFinalsSquads.map((s, idx) => (
+                        <Link
+                          key={`finals-pool-${s.teamId}`}
+                          href={`/teams/${s.teamSlug}`}
+                          className="sp-qualify-row group flex items-center justify-between rounded-xl border border-[var(--sp-red)]/45 px-4 py-3.5 transition-all hover:-translate-y-0.5 hover:border-[var(--sp-red)]"
+                        >
+                          <div className="flex min-w-0 items-center gap-3.5">
+                            <span className="font-numeric shrink-0 rounded border border-[var(--sp-red)]/50 bg-black/75 px-2.5 py-1 text-xs font-extrabold tracking-wider text-[var(--sp-red)]">
+                              SLOT {String(idx + 1).padStart(2, '0')}
+                            </span>
+                            <span
+                              className="truncate text-base font-bold uppercase tracking-[0.04em] text-white transition-colors group-hover:text-[#ffd6dc] md:text-lg"
+                              style={{ fontFamily: 'var(--font-heading)' }}
+                            >
+                              {s.teamName}
+                            </span>
+                          </div>
+                          <span className="font-numeric ml-3 shrink-0 text-xs font-bold tracking-widest text-white/75">
+                            [{s.teamTag}]
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activePoolId !== 'finals' && (visiblePools.length === 0 ? (
               <div className="sp-card mt-8 p-10 text-center text-sm text-[var(--sp-muted)]">
                 No squads in published pools match &ldquo;{search}&rdquo;.
               </div>
@@ -314,7 +381,7 @@ export default function PoolsPage() {
                   );
                 })}
               </div>
-            )}
+            ))}
 
             <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/10 bg-[#0d080a] p-5">
               <p className="text-xs text-[var(--sp-muted)]">

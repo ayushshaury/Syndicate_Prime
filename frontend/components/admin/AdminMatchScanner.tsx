@@ -78,6 +78,7 @@ interface EventMatchesResponse {
   };
   matches: AdminMatch[];
   teams: AdminTeam[];
+  finalsTeamIds?: string[];
 }
 
 interface OcrAnalysisResponse {
@@ -198,7 +199,7 @@ export function AdminMatchScanner({
   const [eventData, setEventData] = useState<EventMatchesResponse | null>(null);
   const [selectedMatchId, setSelectedMatchId] = useState('');
   const [selectedTeamId, setSelectedTeamId] = useState('');
-  const [poolFilter, setPoolFilter] = useState<string>('all');
+  const [poolFilter, setPoolFilter] = useState<string>('finals');
   const [showNewMatchForm, setShowNewMatchForm] = useState(false);
 
   const [newStage, setNewStage] = useState('Qualifiers');
@@ -213,6 +214,7 @@ export function AdminMatchScanner({
   const [saving, setSaving] = useState(false);
   const [savingAll, setSavingAll] = useState(false);
   const [settingUpQualifiers, setSettingUpQualifiers] = useState(false);
+  const [settingUpFinals, setSettingUpFinals] = useState(false);
   const [globalFeedback, setGlobalFeedback] = useState('');
   const [globalError, setGlobalError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -246,8 +248,13 @@ export function AdminMatchScanner({
       const data = await apiFetch<EventMatchesResponse>(`/admin/events/${eventId}/matches`);
       setEventData(data);
       if (data.matches.length > 0) {
+        const defaultFinals = data.matches.find(
+          (m) => m.day === 2 || m.stage?.toLowerCase() === 'finals'
+        );
         setSelectedMatchId((prev) =>
-          data.matches.some((m) => m.id === prev) ? prev : data.matches[0].id
+          data.matches.some((m) => m.id === prev)
+            ? prev
+            : (defaultFinals || data.matches[0]).id
         );
         const maxNo = data.matches.reduce((mx, m) => Math.max(mx, m.matchNo), 0);
         setNewMatchNo(maxNo + 1);
@@ -286,6 +293,10 @@ export function AdminMatchScanner({
   const filteredTeams = useMemo(() => {
     const list = eventData?.teams || [];
     if (poolFilter === 'all') return list;
+    if (poolFilter === 'finals') {
+      const fIds = new Set(eventData?.finalsTeamIds || []);
+      return fIds.size > 0 ? list.filter((t) => fIds.has(t.id)) : list;
+    }
     return list.filter((t) => String(t.groupNo || 1) === poolFilter);
   }, [eventData, poolFilter]);
 
@@ -405,6 +416,35 @@ export function AdminMatchScanner({
       setGlobalError(err instanceof Error ? err.message : 'Failed to setup qualifier lobbies');
     } finally {
       setSettingUpQualifiers(false);
+    }
+  };
+
+  const handleSetupFinals = async () => {
+    if (!selectedEventId) return;
+    setSettingUpFinals(true);
+    setGlobalError('');
+    setGlobalFeedback('');
+    try {
+      const res = await apiFetch<{ createdCount: number; totalFinalsMatches: number }>(
+        `/admin/events/${selectedEventId}/matches/setup-finals`,
+        { method: 'POST' }
+      );
+      const updated = await loadEventMatches(selectedEventId);
+      setShowNewMatchForm(false);
+      setPoolFilter('finals');
+      const firstFinals = (updated?.matches || []).find(
+        (m) => m.day === 2 || m.stage === 'Finals'
+      );
+      if (firstFinals) setSelectedMatchId(firstFinals.id);
+      setGlobalFeedback(
+        res.createdCount > 0
+          ? `Created ${res.createdCount} Grand Finals lobbies across all 6 maps (Bermuda, Purgatory, Kalahari, Alpine, NeXTerra, Solara).`
+          : `All ${res.totalFinalsMatches} Grand Finals matches across all 6 maps are already set up.`
+      );
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : 'Failed to setup Finals lobbies');
+    } finally {
+      setSettingUpFinals(false);
     }
   };
 
@@ -678,12 +718,20 @@ export function AdminMatchScanner({
   };
 
   const savedCount = currentMatch?.results.length ?? 0;
+  const isCurrentFinals =
+    currentMatch?.day === 2 || currentMatch?.stage?.toLowerCase() === 'finals';
+  const finalsCount = eventData?.finalsTeamIds?.length || 12;
   const totalTeams = currentMatch?.groupNo
     ? (eventData?.teams || []).filter((t) => (t.groupNo || 1) === currentMatch.groupNo).length
+    : isCurrentFinals
+    ? finalsCount
     : eventData?.teams.length ?? 0;
   const visibleMatches = useMemo(() => {
     const all = eventData?.matches || [];
     if (poolFilter === 'all') return all;
+    if (poolFilter === 'finals') {
+      return all.filter((m) => m.day === 2 || m.stage?.toLowerCase() === 'finals');
+    }
     return all.filter((m) => String(m.groupNo || '') === poolFilter);
   }, [eventData?.matches, poolFilter]);
 
@@ -708,6 +756,25 @@ export function AdminMatchScanner({
             )}
 
             <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setPoolFilter('finals');
+                  const finalsMatches = (eventData?.matches || []).filter(
+                    (m) => m.day === 2 || m.stage?.toLowerCase() === 'finals'
+                  );
+                  if (finalsMatches.length > 0 && !finalsMatches.some((m) => m.id === selectedMatchId)) {
+                    setSelectedMatchId(finalsMatches[0].id);
+                  }
+                }}
+                className={`cursor-pointer rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                  poolFilter === 'finals'
+                    ? 'bg-[var(--sp-red)] text-white'
+                    : 'border border-[var(--sp-red)]/45 bg-[#1a0509] text-white hover:border-[var(--sp-red)]'
+                }`}
+              >
+                Finals (Day 2)
+              </button>
               <button
                 type="button"
                 onClick={() => setPoolFilter('all')}
@@ -746,11 +813,16 @@ export function AdminMatchScanner({
 
             <div className="flex flex-wrap items-center gap-1.5">
               {visibleMatches.map((m) => {
+                const isFinalsMatch = m.day === 2 || m.stage?.toLowerCase() === 'finals';
                 const poolTag = m.groupNo
                   ? `Pool ${String.fromCharCode(64 + ((m.groupNo - 1) % 26) + 1)}`
+                  : isFinalsMatch
+                  ? 'Finals'
                   : m.stage || `Day ${m.day}`;
                 const poolTeamCount = m.groupNo
                   ? (eventData?.teams || []).filter((t) => (t.groupNo || 1) === m.groupNo).length
+                  : isFinalsMatch
+                  ? eventData?.finalsTeamIds?.length || 12
                   : eventData?.teams.length ?? 0;
                 return (
                   <button
@@ -759,6 +831,7 @@ export function AdminMatchScanner({
                     onClick={() => {
                       setSelectedMatchId(m.id);
                       if (m.groupNo) setPoolFilter(String(m.groupNo));
+                      else if (isFinalsMatch) setPoolFilter('finals');
                     }}
                     className={`cursor-pointer rounded-lg border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-colors ${
                       m.id === selectedMatchId
@@ -779,9 +852,17 @@ export function AdminMatchScanner({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              disabled={settingUpFinals || !selectedEventId}
+              onClick={handleSetupFinals}
+              className="sp-clay-pill cursor-pointer px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider disabled:opacity-50"
+            >
+              {settingUpFinals ? 'Setting Up...' : 'Setup Finals (6 Matches · All Maps)'}
+            </button>
+            <button
+              type="button"
               disabled={settingUpQualifiers || !selectedEventId}
               onClick={handleSetupQualifiers}
-              className="sp-clay-pill cursor-pointer px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider disabled:opacity-50"
+              className="sp-btn-secondary !rounded-lg !px-3.5 !py-2 !text-[10px] disabled:opacity-50"
             >
               {settingUpQualifiers ? 'Setting Up...' : 'Setup All Pools (Bermuda + Purgatory)'}
             </button>
@@ -862,6 +943,8 @@ export function AdminMatchScanner({
                 <option value="Purgatory">Purgatory</option>
                 <option value="Kalahari">Kalahari</option>
                 <option value="Alpine">Alpine</option>
+                <option value="NeXTerra">NeXTerra</option>
+                <option value="Solara">Solara</option>
               </select>
             </div>
             <div>
@@ -920,6 +1003,7 @@ export function AdminMatchScanner({
                 className="h-7 rounded border border-white/15 bg-[#080607] px-2 text-[10px] font-bold uppercase text-[#ffb020]"
               >
                 <option value="all">All Pools</option>
+                <option value="finals">Finals (Top 12)</option>
                 {availablePools.map((g) => (
                   <option key={g} value={String(g)}>
                     Pool {String.fromCharCode(64 + ((g - 1) % 26) + 1)}

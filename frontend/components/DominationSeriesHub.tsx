@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import {
   buildTournamentPools,
-  DOMINATION_QUALIFIERS_ISO,
+  DOMINATION_FINALE_ISO,
   DOMINATION_REGISTRATION_URL,
   getUrgencyFillPercent,
   DOMINATION_RULEBOOK_SECTIONS,
@@ -563,13 +563,13 @@ export function DominationSeriesHub() {
                         className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#d61830]"
                         style={{ fontFamily: 'var(--font-cinema)' }}
                       >
-                        Saturday Qualifiers Kickoff
+                        Grand Finals Kickoff &middot; Today 7:00 PM
                       </p>
                       <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#ff4d63]">
-                        Registration Closes Soon
+                        Top 12 Finalists
                       </span>
                     </div>
-                    <LiveCountdown targetDate={DOMINATION_QUALIFIERS_ISO} label="" />
+                    <LiveCountdown targetDate={DOMINATION_FINALE_ISO} label="" />
                   </div>
 
                   {/* Registration Slot Meter */}

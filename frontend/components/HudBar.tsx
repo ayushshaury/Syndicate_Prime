@@ -3,7 +3,7 @@
 import React, { forwardRef, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { ArrowDown } from 'lucide-react';
-import { DOMINATION_QUALIFIERS_ISO } from '@/lib/dominationSeries';
+import { DOMINATION_FINALE_ISO } from '@/lib/dominationSeries';
 import { HERO_CONFIG } from '@/lib/heroConfig';
 
 interface TimeLeft {
@@ -60,7 +60,7 @@ function CompactHudCountdown({ targetIso }: { targetIso: string }) {
             aria-hidden="true"
             className="inline-block h-1.5 w-1.5 rounded-full bg-[#e0102c] shadow-[0_0_8px_rgba(255,40,70,0.9)]"
           />
-          QUALIFIERS KICKOFF
+          GRAND FINALS KICKOFF
         </p>
 
         {/* Fractured Stratum 2 Countdown Numerals + Viscous Blood Spill SVG */}
@@ -136,7 +136,7 @@ function CompactHudCountdown({ targetIso }: { targetIso: string }) {
         />
 
         <p className="relative z-10 mt-1.5 text-[11px] leading-snug text-[var(--sp-muted)]">
-          Saturday Qualifiers &middot; Dec 5
+          Sunday Grand Finals &middot; Today 7:00 PM
         </p>
       </div>
     </div>
@@ -224,7 +224,7 @@ export const HudBar = forwardRef<HTMLDivElement, { onScrollNext?: () => void }>(
             <div className="hidden h-12 w-[1px] bg-white/10 lg:block" />
 
             {/* 3. DOMINATION SERIES COUNTDOWN */}
-            <CompactHudCountdown targetIso={DOMINATION_QUALIFIERS_ISO} />
+            <CompactHudCountdown targetIso={DOMINATION_FINALE_ISO} />
 
             <div className="hidden h-12 w-[1px] bg-white/10 lg:block" />
 

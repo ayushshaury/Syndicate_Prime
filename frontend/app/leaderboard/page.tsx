@@ -164,17 +164,17 @@ export default function LeaderboardPage() {
 
         {leaderboardPublished ? (
           <>
-            <Scroll3DReveal delay={0.08} className="mt-8">
+            <div className="mt-8">
               <PoolLeaderboardView
                 poolLeaderboards={poolLeaderboards}
                 rows={rows}
                 searchable
                 defaultPool={defaultPool}
               />
-            </Scroll3DReveal>
+            </div>
 
             {topPlayers.length > 0 && (
-              <Scroll3DReveal delay={0.18} className="mt-12">
+              <div className="mt-12">
                 <h2 className="font-heading text-2xl text-white">
                   TOP <span className="text-[var(--sp-red)]">FRAGGERS</span>
                 </h2>
@@ -204,13 +204,13 @@ export default function LeaderboardPage() {
                     </div>
                   ))}
                 </div>
-              </Scroll3DReveal>
+              </div>
             )}
           </>
         ) : (
-          <Scroll3DReveal delay={0.08} className="mt-8">
+          <div className="mt-8">
             <LockedLeaderboardView />
-          </Scroll3DReveal>
+          </div>
         )}
       </div>
     </PageShell>

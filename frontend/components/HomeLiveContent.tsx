@@ -12,7 +12,7 @@ import { LockedTeamsView } from '@/components/LockedTeamsView';
 import { PollCard } from '@/components/PollCard';
 import { apiFetch } from '@/lib/api';
 import {
-  DOMINATION_QUALIFIERS_ISO,
+  DOMINATION_FINALE_ISO,
   DOMINATION_REGISTRATION_URL,
   DOMINATION_SERIES_EVENT,
   DOMINATION_SERIES_SLUG,
@@ -42,7 +42,7 @@ export function HomeLiveContent() {
 
   useEffect(() => {
     const updateTimer = () => {
-      const diff = Math.max(0, new Date(DOMINATION_QUALIFIERS_ISO).getTime() - Date.now());
+      const diff = Math.max(0, new Date(DOMINATION_FINALE_ISO).getTime() - Date.now());
       if (diff <= 0) {
         setCountdownText('LIVE NOW');
         return;
@@ -250,9 +250,9 @@ export function HomeLiveContent() {
                           style={{ fontFamily: 'var(--font-cinema)' }}
                         >
                           <Clock className="h-3.5 w-3.5" />
-                          QUALIFIERS KICKOFF
+                          GRAND FINALS KICKOFF
                         </span>
-                        <span className="text-[#8c7b79]">SAT DEC 05</span>
+                        <span className="text-[#8c7b79]">TODAY &middot; 7:00 PM</span>
                       </div>
                       <p
                         className="mt-2.5 text-lg font-bold tracking-[0.14em] text-[#f2eae3] drop-shadow-[0_0_14px_rgba(232,28,54,0.4)] sm:text-xl"
@@ -261,8 +261,8 @@ export function HomeLiveContent() {
                         {countdownText || '00D : 00H : 00M : 00S'}
                       </p>
                       <div className="mt-3 flex items-center justify-between border-t border-[#5e0b16]/50 pt-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#9e8e8c]">
-                        <span>Enter Before The Bloodbath</span>
-                        <span className="text-[#ff3352]">Slots Filling Fast</span>
+                        <span>12 Qualified Survivors</span>
+                        <span className="text-[#ff3352]">Finals Tonight 7:00 PM</span>
                       </div>
                     </div>
                   </div>
@@ -407,17 +407,17 @@ export function HomeLiveContent() {
           </Scroll3DReveal>
 
           {leaderboardPublished && (poolLeaderboards.length > 0 || leaderboard.length > 0) ? (
-            <Scroll3DReveal delay={0.08} className="mt-10">
+            <div className="mt-10">
               <PoolLeaderboardView
                 poolLeaderboards={poolLeaderboards}
                 rows={leaderboard}
                 compact
               />
-            </Scroll3DReveal>
+            </div>
           ) : (
-            <Scroll3DReveal delay={0.08} className="mt-10">
+            <div className="mt-10">
               <LockedLeaderboardView compact />
-            </Scroll3DReveal>
+            </div>
           )}
         </div>
       </section>

@@ -70,7 +70,23 @@ router.get('/leaderboard', async (req, res, next) => {
 
     const rows = snapshot?.rows || [];
     const poolLeaderboards = isPublished
-      ? await buildPoolLeaderboards(event._id, rows, { minPools: 3, advancingCount: 4 })
+      ? String(scope) === 'day-2'
+        ? [
+            {
+              id: 'grand-finals',
+              groupNo: 1,
+              poolName: 'Grand Finals',
+              advancingCount: 3,
+              squadCount: Math.max(12, rows.length),
+              rows: rows.map((r, idx) => ({
+                ...r,
+                rank: idx + 1,
+                poolName: 'Grand Finals',
+                qualified: idx + 1 <= 3,
+              })),
+            },
+          ]
+        : await buildPoolLeaderboards(event._id, rows, { minPools: 3, advancingCount: 4 })
       : [];
 
     return res.json({

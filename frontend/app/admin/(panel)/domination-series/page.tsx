@@ -113,7 +113,7 @@ export default function DominationSeriesAdminPage() {
   const [teamSearch, setTeamSearch] = useState('');
 
   // Leaderboard tab state
-  const [lbScope, setLbScope] = useState<'overall' | 'day1' | 'day2'>('overall');
+  const [lbScope, setLbScope] = useState<'overall' | 'day1' | 'day2'>('day2');
   const [lbPoolFilter, setLbPoolFilter] = useState<string>('all');
 
   // Event Config state
@@ -284,6 +284,28 @@ export default function DominationSeriesAdminPage() {
         next
           ? 'Live leaderboard published across all public pages.'
           : 'Public leaderboards locked behind the Bloodbath overlay.'
+      );
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handlePushGrandFinals = async () => {
+    if (!event) return;
+    setBusyAction(true);
+    setStatusFeedback('');
+    try {
+      const res = await apiFetch<{ finalistCount: number }>(
+        `/admin/events/${event.id}/finals/publish`,
+        { method: 'POST' }
+      );
+      await loadWorkspace();
+      setStatusFeedback(
+        `Pushed ${res.finalistCount} Grand Finals teams (Top 4 per pool) live to Public /teams, /pools, and /leaderboard!`
+      );
+    } catch (err) {
+      setStatusFeedback(
+        err instanceof Error ? err.message : 'Failed to push Grand Finals teams to public.'
       );
     } finally {
       setBusyAction(false);
@@ -601,6 +623,23 @@ export default function DominationSeriesAdminPage() {
     return poolsForScope || [];
   }, [workspace, lbScope]);
 
+  const finalsQualifiers = useMemo(() => {
+    const qualPools =
+      workspace?.poolSnapshots?.day1?.some((p) => p.rows.length > 0)
+        ? workspace.poolSnapshots.day1
+        : workspace?.poolSnapshots?.overall || [];
+    return qualPools
+      .flatMap((pl) =>
+        pl.rows.slice(0, pl.advancingCount || 4).map((r) => ({
+          ...r,
+          sourcePool: pl.poolName,
+        }))
+      )
+      .sort((a, b) =>
+        b.totalPoints !== a.totalPoints ? b.totalPoints - a.totalPoints : b.kills - a.kills
+      );
+  }, [workspace]);
+
   const tabItems = [
     { id: 'teams' as HubTab, label: 'Teams & Excel', count: teams.length, icon: Users },
     { id: 'pools' as HubTab, label: 'Pools', count: pools.length, icon: Layers },
@@ -639,6 +678,16 @@ export default function DominationSeriesAdminPage() {
 
           {/* Right Visibility Controls */}
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busyAction}
+              onClick={handlePushGrandFinals}
+              className="sp-clay-pill inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider disabled:opacity-40"
+            >
+              <Trophy className="h-3.5 w-3.5" />
+              Push Grand Finals (Top 12)
+            </button>
+
             <button
               type="button"
               disabled={busyAction || teams.length === 0}
@@ -1141,6 +1190,50 @@ export default function DominationSeriesAdminPage() {
             />
           )}
 
+          {finalsQualifiers.length > 0 && (
+            <div className="rounded-xl border border-[var(--sp-red)]/45 bg-[#0c0507]/90 p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <Trophy className="h-4 w-4 text-[var(--sp-red)]" />
+                  <h2 className="font-heading text-sm uppercase tracking-wider text-white">
+                    GRAND FINALS <span className="text-[var(--sp-red)]">TEAMS</span> ({finalsQualifiers.length}/12)
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={handlePushGrandFinals}
+                  className="sp-clay-pill cursor-pointer px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider disabled:opacity-40"
+                >
+                  Push Finals Teams to Public
+                </button>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {finalsQualifiers.map((f, idx) => (
+                  <div
+                    key={`admin-finals-team-${f.teamId}`}
+                    className="sp-qualify-row flex items-center justify-between rounded-lg border border-[var(--sp-red)]/35 px-3 py-2.5 text-xs"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="font-numeric shrink-0 rounded bg-black/70 px-2 py-0.5 text-[10px] font-bold text-[var(--sp-red)]">
+                        #{String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-white">{f.teamName}</p>
+                        <p className="text-[10px] uppercase tracking-wider text-[var(--sp-muted)]">
+                          {f.sourcePool} #{f.rank} &middot; [{f.teamTag}]
+                        </p>
+                      </div>
+                    </div>
+                    <span className="font-numeric ml-2 shrink-0 text-[11px] font-bold text-white">
+                      {f.totalPoints} pts
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {filteredTeams.length === 0 ? (
             <div className="sp-card !transform-none p-10 text-center">
               <Lock className="mx-auto h-6 w-6 text-[#ffb020]" />
@@ -1182,6 +1275,50 @@ export default function DominationSeriesAdminPage() {
               Sync Pools
             </button>
           </div>
+          {finalsQualifiers.length > 0 && (
+            <div className="rounded-xl border border-[var(--sp-red)]/45 bg-[#0c0507]/90 p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <Trophy className="h-4 w-4 text-[var(--sp-red)]" />
+                  <div>
+                    <h2 className="font-heading text-sm uppercase tracking-wider text-white">
+                      GRAND FINALS <span className="text-[var(--sp-red)]">POOL</span> ({finalsQualifiers.length}/12)
+                    </h2>
+                    <p className="text-[11px] text-[var(--sp-muted)]">
+                      Single Finals lobby of 12 qualified teams across 6 maps
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={handlePushGrandFinals}
+                  className="sp-clay-pill cursor-pointer px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider disabled:opacity-40"
+                >
+                  Push Finals Pool to Public
+                </button>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {finalsQualifiers.map((f, idx) => (
+                  <div
+                    key={`admin-finals-pool-${f.teamId}`}
+                    className="sp-qualify-row flex items-center justify-between rounded-lg border border-[var(--sp-red)]/35 px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="font-numeric shrink-0 rounded border border-[var(--sp-red)]/45 bg-black/70 px-2 py-0.5 text-[10px] font-bold text-[var(--sp-red)]">
+                        SLOT {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <span className="truncate font-semibold text-white">{f.teamName}</span>
+                    </div>
+                    <span className="font-numeric ml-2 shrink-0 text-[11px] font-bold text-white/75">
+                      [{f.teamTag}]
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <AdminPoolsManager
             event={event}
             teams={teams}
@@ -1271,6 +1408,16 @@ export default function DominationSeriesAdminPage() {
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${busyAction ? 'animate-spin' : ''}`} />
                 Sync Leaderboard
+              </button>
+
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={handlePushGrandFinals}
+                className="sp-clay-pill inline-flex cursor-pointer items-center gap-1.5 px-4 py-2 text-[11px] font-bold uppercase tracking-wider disabled:opacity-40"
+              >
+                <Trophy className="h-3.5 w-3.5" />
+                Push Grand Finals (Top 12) to Public
               </button>
 
               <button
