@@ -35,7 +35,7 @@ export default function PoolsPage() {
           leaderboardPublished?: boolean;
           poolLeaderboards?: PoolLeaderboard[];
           dbConnected?: boolean;
-        }>(`/leaderboard?eventSlug=${DOMINATION_SERIES_SLUG}&scope=overall`),
+        }>(`/leaderboard?eventSlug=${DOMINATION_SERIES_SLUG}&scope=day-1`),
       ]);
 
       if (evRes.status === 'fulfilled' && evRes.value.dbConnected && evRes.value.event) {

@@ -6,7 +6,23 @@ import { HorrorLockOverlay } from '@/components/HorrorLockOverlay';
 
 const PLACEHOLDER_RANKS = [1, 2, 3, 4, 5];
 
-export function LockedLeaderboardView({ compact = false }: { compact?: boolean }) {
+interface LockedLeaderboardViewProps {
+  compact?: boolean;
+  eyebrow?: string;
+  leadText?: string;
+  fracturedWord?: string;
+  bleedingLine?: string;
+  tagline?: React.ReactNode;
+}
+
+export function LockedLeaderboardView({
+  compact = false,
+  eyebrow = 'Standings Sealed',
+  leadText = 'Your Ego Is',
+  fracturedWord = 'SAFE.',
+  bleedingLine = 'For Now.',
+  tagline,
+}: LockedLeaderboardViewProps) {
 
   return (
     <div className="relative grid overflow-hidden rounded-2xl border border-white/10 bg-[#080607]/60">
@@ -132,19 +148,21 @@ export function LockedLeaderboardView({ compact = false }: { compact?: boolean }
       </div>
 
       <HorrorLockOverlay
-        eyebrow="Standings Sealed"
-        leadText="Your Ego Is"
-        fracturedWord="SAFE."
-        bleedingLine="For Now."
+        eyebrow={eyebrow}
+        leadText={leadText}
+        fracturedWord={fracturedWord}
+        bleedingLine={bleedingLine}
         tagline={
-          <>
-            Survive the{' '}
-            <span className="font-semibold not-italic text-[#c9142b] drop-shadow-[0_0_12px_rgba(180,0,24,0.65)]">
-              bloodbath
-            </span>{' '}
-            first. Then come see{' '}
-            <span className="font-semibold text-[#ede4dc]">how badly you got cooked.</span>
-          </>
+          tagline ?? (
+            <>
+              Survive the{' '}
+              <span className="font-semibold not-italic text-[#c9142b] drop-shadow-[0_0_12px_rgba(180,0,24,0.65)]">
+                bloodbath
+              </span>{' '}
+              first. Then come see{' '}
+              <span className="font-semibold text-[#ede4dc]">how badly you got cooked.</span>
+            </>
+          )
         }
       />
     </div>

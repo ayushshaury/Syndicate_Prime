@@ -106,13 +106,16 @@ async function buildEventWorkspaceResponse(eventDoc) {
   const matchIds = matches.map((m) => m._id);
   const allResults = await MatchResult.find({ matchId: { $in: matchIds } }).lean();
 
-  const [snapOverall, snapDay1, snapDay2, topPlayers, eventPolls] = await Promise.all([
-    LeaderboardSnapshot.findOne({ eventId: eventDoc._id, scope: 'overall' }).lean(),
-    LeaderboardSnapshot.findOne({ eventId: eventDoc._id, scope: 'day-1' }).lean(),
-    LeaderboardSnapshot.findOne({ eventId: eventDoc._id, scope: 'day-2' }).lean(),
-    computeEventTopPlayers(eventDoc._id, 'overall', 10),
-    Poll.find({ eventId: eventDoc._id }).sort({ pinned: -1, createdAt: -1 }).lean(),
-  ]);
+  const [snapOverall, snapDay1, snapDay2, topPlayers, topPlayersDay1, topPlayersDay2, eventPolls] =
+    await Promise.all([
+      LeaderboardSnapshot.findOne({ eventId: eventDoc._id, scope: 'overall' }).lean(),
+      LeaderboardSnapshot.findOne({ eventId: eventDoc._id, scope: 'day-1' }).lean(),
+      LeaderboardSnapshot.findOne({ eventId: eventDoc._id, scope: 'day-2' }).lean(),
+      computeEventTopPlayers(eventDoc._id, 'overall', 10),
+      computeEventTopPlayers(eventDoc._id, 'day-1', 10),
+      computeEventTopPlayers(eventDoc._id, 'day-2', 10),
+      Poll.find({ eventId: eventDoc._id }).sort({ pinned: -1, createdAt: -1 }).lean(),
+    ]);
 
   const pollIds = eventPolls.map((p) => p._id);
   const pollOptions = await PollOption.find({ pollId: { $in: pollIds } }).lean();
@@ -178,6 +181,8 @@ async function buildEventWorkspaceResponse(eventDoc) {
       day2: poolDay2,
     },
     topPlayers,
+    topPlayersDay1,
+    topPlayersDay2,
     polls,
   };
 }

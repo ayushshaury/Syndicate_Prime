@@ -4,15 +4,15 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Calendar, Clock, Crown, Flame, ShieldAlert, Sparkles, Trophy, Users } from 'lucide-react';
+import { ArrowRight, Calendar, Clock, Crown, Flame, ShieldAlert, Skull, Sparkles, Trophy, Users } from 'lucide-react';
 import { PoolLeaderboardView, TopPlayerEntry } from '@/components/PoolLeaderboardView';
+import { GrandFinalsLeaderboard } from '@/components/GrandFinalsLeaderboard';
 import { LockedLeaderboardView } from '@/components/LockedLeaderboardView';
 import { LockedPollView } from '@/components/LockedPollView';
 import { LockedTeamsView } from '@/components/LockedTeamsView';
 import { PollCard } from '@/components/PollCard';
 import { apiFetch } from '@/lib/api';
 import {
-  DOMINATION_FINALE_ISO,
   DOMINATION_REGISTRATION_URL,
   DOMINATION_SERIES_EVENT,
   DOMINATION_SERIES_SLUG,
@@ -34,6 +34,7 @@ export function HomeLiveContent() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
   const [poolLeaderboards, setPoolLeaderboards] = useState<PoolLeaderboard[]>([]);
   const [topPlayers, setTopPlayers] = useState<TopPlayerEntry[]>([]);
+  const [lbStage, setLbStage] = useState<'day-1' | 'day-2'>('day-2');
   const [leaderboardPublished, setLeaderboardPublished] = useState(false);
   const [publishedTeams, setPublishedTeams] = useState<Team[]>([]);
   const [publishedPolls, setPublishedPolls] = useState<Poll[]>([]);
@@ -43,11 +44,8 @@ export function HomeLiveContent() {
 
   useEffect(() => {
     const updateTimer = () => {
-      const diff = Math.max(0, new Date(DOMINATION_FINALE_ISO).getTime() - Date.now());
-      if (diff <= 0) {
-        setCountdownText('LIVE NOW');
-        return;
-      }
+      const cycleMs = 7 * 24 * 60 * 60 * 1000;
+      const diff = cycleMs - (Date.now() % cycleMs);
       const d = Math.floor(diff / (1000 * 60 * 60 * 24));
       const h = Math.floor((diff / (1000 * 60 * 60)) % 24);
       const m = Math.floor((diff / (1000 * 60)) % 60);
@@ -80,7 +78,7 @@ export function HomeLiveContent() {
           poolLeaderboards?: PoolLeaderboard[];
           topPlayers?: TopPlayerEntry[];
           dbConnected: boolean;
-        }>(`/leaderboard?eventSlug=${DOMINATION_SERIES_SLUG}&scope=overall`).then((res) => {
+        }>(`/leaderboard?eventSlug=${DOMINATION_SERIES_SLUG}&scope=${lbStage}`).then((res) => {
           if (
             active &&
             res.dbConnected &&
@@ -127,7 +125,7 @@ export function HomeLiveContent() {
       window.removeEventListener('focus', onFocusOrShow);
       document.removeEventListener('visibilitychange', onFocusOrShow);
     };
-  }, []);
+  }, [lbStage]);
 
   const filledSlots = dbSynced ? (featuredEvent.approvedTeamsCount ?? 0) : 0;
   const totalSlots = featuredEvent.slots || 48;
@@ -253,9 +251,9 @@ export function HomeLiveContent() {
                           style={{ fontFamily: 'var(--font-cinema)' }}
                         >
                           <Clock className="h-3.5 w-3.5" />
-                          GRAND FINALS KICKOFF
+                          NEXT SERIES COUNTDOWN
                         </span>
-                        <span className="text-[#8c7b79]">TODAY &middot; 7:00 PM</span>
+                        <span className="text-[#8c7b79]">COMING SOON</span>
                       </div>
                       <p
                         className="mt-2.5 text-lg font-bold tracking-[0.14em] text-[#f2eae3] drop-shadow-[0_0_14px_rgba(232,28,54,0.4)] sm:text-xl"
@@ -264,8 +262,8 @@ export function HomeLiveContent() {
                         {countdownText || '00D : 00H : 00M : 00S'}
                       </p>
                       <div className="mt-3 flex items-center justify-between border-t border-[#5e0b16]/50 pt-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#9e8e8c]">
-                        <span>12 Qualified Survivors</span>
-                        <span className="text-[#ff3352]">Finals Tonight 7:00 PM</span>
+                        <span>Syndicate Prime Arena</span>
+                        <span className="text-[#ff3352]">Soon, New Series Will Come</span>
                       </div>
                     </div>
                   </div>
@@ -407,9 +405,71 @@ export function HomeLiveContent() {
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
+            <div className="mt-6 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setLbStage('day-2')}
+                className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-[0.16em] transition-all ${
+                  lbStage === 'day-2'
+                    ? 'sp-clay-pill'
+                    : 'border border-[#780e1c]/60 bg-[#120407] text-white/85 hover:border-[var(--sp-red)] hover:text-white'
+                }`}
+              >
+                <Crown className="h-3.5 w-3.5" />
+                Grand Finals
+              </button>
+              <button
+                type="button"
+                onClick={() => setLbStage('day-1')}
+                className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-[0.16em] transition-all ${
+                  lbStage === 'day-1'
+                    ? 'sp-clay-pill'
+                    : 'border border-white/15 bg-[#0a0406] text-[var(--sp-muted)] hover:border-[var(--sp-red)]/60 hover:text-white'
+                }`}
+              >
+                <Skull className="h-3.5 w-3.5" />
+                Qualifiers &middot; Pool A / B / C
+              </button>
+            </div>
           </Scroll3DReveal>
 
-          {leaderboardPublished && (poolLeaderboards.length > 0 || leaderboard.length > 0) ? (
+          {!leaderboardPublished ? (
+            <div className="mt-10">
+              <LockedLeaderboardView compact />
+            </div>
+          ) : lbStage === 'day-2' ? (
+            leaderboard.length === 0 ? (
+              <div className="mt-10">
+                <LockedLeaderboardView
+                  compact
+                  eyebrow="Grand Finals · Tonight 7:00 PM"
+                  leadText="ONLY 12"
+                  fracturedWord="SURVIVED."
+                  bleedingLine="The Throne Is Sealed In Blood."
+                  tagline={
+                    <>
+                      12 finalists enter tonight&apos;s{' '}
+                      <span className="font-semibold not-italic text-[#c9142b] drop-shadow-[0_0_12px_rgba(180,0,24,0.65)]">
+                        bloodbath
+                      </span>
+                      . Live Grand Finals standings unlock{' '}
+                      <span className="font-semibold text-[#ede4dc]">
+                        when the first drop turns red.
+                      </span>
+                    </>
+                  }
+                />
+              </div>
+            ) : (
+              <div className="mt-10">
+                <GrandFinalsLeaderboard
+                  rows={leaderboard}
+                  topPlayers={topPlayers}
+                  compact
+                />
+              </div>
+            )
+          ) : (
             <div className="mt-10">
               <PoolLeaderboardView
                 poolLeaderboards={poolLeaderboards}
@@ -417,10 +477,6 @@ export function HomeLiveContent() {
                 topPlayers={topPlayers}
                 compact
               />
-            </div>
-          ) : (
-            <div className="mt-10">
-              <LockedLeaderboardView compact />
             </div>
           )}
         </div>

@@ -25,7 +25,7 @@ export default function TeamsPage() {
           leaderboardPublished?: boolean;
           poolLeaderboards?: PoolLeaderboard[];
           dbConnected?: boolean;
-        }>(`/leaderboard?eventSlug=${DOMINATION_SERIES_SLUG}&scope=overall`),
+        }>(`/leaderboard?eventSlug=${DOMINATION_SERIES_SLUG}&scope=day-1`),
       ]);
       if (teamsRes.status === 'fulfilled' && teamsRes.value.dbConnected) {
         setTeams(teamsRes.value.teams || []);

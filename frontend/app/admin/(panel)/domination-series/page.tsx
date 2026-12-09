@@ -29,6 +29,7 @@ import { apiFetch } from '@/lib/api';
 import { EventPool, LeaderboardRow, PoolLeaderboard, Team, TournamentEvent } from '@/lib/types';
 import { StatusBadge } from '@/components/StatusBadge';
 import { PoolLeaderboardView } from '@/components/PoolLeaderboardView';
+import { GrandFinalsLeaderboard } from '@/components/GrandFinalsLeaderboard';
 import { AdminTeamCard } from '@/components/admin/AdminTeamCard';
 import { AdminExcelExtractor } from '@/components/admin/AdminExcelExtractor';
 import { AdminPoolsManager } from '@/components/admin/AdminPoolsManager';
@@ -72,6 +73,8 @@ interface WorkspaceResponse {
     day2: PoolLeaderboard[];
   };
   topPlayers: TopPlayer[];
+  topPlayersDay1?: TopPlayer[];
+  topPlayersDay2?: TopPlayer[];
   polls: AdminPoll[];
 }
 
@@ -113,7 +116,7 @@ export default function DominationSeriesAdminPage() {
   const [teamSearch, setTeamSearch] = useState('');
 
   // Leaderboard tab state
-  const [lbScope, setLbScope] = useState<'overall' | 'day1' | 'day2'>('day2');
+  const [lbScope, setLbScope] = useState<'day1' | 'day2'>('day2');
   const [lbPoolFilter, setLbPoolFilter] = useState<string>('all');
 
   // Event Config state
@@ -1373,9 +1376,8 @@ export default function DominationSeriesAdminPage() {
             <div className="inline-flex rounded-lg border border-white/10 bg-[#080607] p-0.5">
               {(
                 [
-                  { id: 'overall', label: 'Overall' },
                   { id: 'day1', label: 'Saturday Qualifiers' },
-                  { id: 'day2', label: 'Sunday Finale' },
+                  { id: 'day2', label: 'Grand Finals' },
                 ] as const
               ).map((s) => (
                 <button
@@ -1462,12 +1464,27 @@ export default function DominationSeriesAdminPage() {
             </div>
           </div>
 
-          <PoolLeaderboardView
-            poolLeaderboards={currentPoolLeaderboards}
-            rows={currentLbRows}
-            topPlayers={workspace?.topPlayers || []}
-            searchable
-          />
+          {lbScope === 'day2' ? (
+            currentLbRows.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-[#780e1c]/45 bg-[#090405]/75 p-10 text-center text-sm text-[var(--sp-muted)]">
+                No Grand Finals (Day 2) match scores saved yet. Qualifiers points are kept
+                separate—scan Day 2 Finals matches in the Match Scanner to populate the Bloodbath
+                Podium.
+              </div>
+            ) : (
+              <GrandFinalsLeaderboard
+                rows={currentLbRows}
+                topPlayers={workspace?.topPlayersDay2 || []}
+              />
+            )
+          ) : (
+            <PoolLeaderboardView
+              poolLeaderboards={currentPoolLeaderboards}
+              rows={currentLbRows}
+              topPlayers={workspace?.topPlayersDay1 || workspace?.topPlayers || []}
+              searchable
+            />
+          )}
         </div>
       )}
 

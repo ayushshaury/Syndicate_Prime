@@ -3,7 +3,6 @@
 import React, { forwardRef, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { ArrowDown } from 'lucide-react';
-import { DOMINATION_FINALE_ISO } from '@/lib/dominationSeries';
 import { HERO_CONFIG } from '@/lib/heroConfig';
 
 interface TimeLeft {
@@ -13,8 +12,9 @@ interface TimeLeft {
   seconds: number;
 }
 
-function getTimeLeft(targetIso: string): TimeLeft {
-  const diff = Math.max(0, new Date(targetIso).getTime() - Date.now());
+function getTimeLeft(): TimeLeft {
+  const cycleMs = 7 * 24 * 60 * 60 * 1000;
+  const diff = cycleMs - (Date.now() % cycleMs);
   return {
     days: Math.floor(diff / (1000 * 60 * 60 * 24)),
     hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
@@ -23,18 +23,18 @@ function getTimeLeft(targetIso: string): TimeLeft {
   };
 }
 
-function CompactHudCountdown({ targetIso }: { targetIso: string }) {
+function CompactHudCountdown() {
   const [timeLeft, setTimeLeft] = useState<TimeLeft | null>(null);
   const rawId = useId().replace(/:/g, '');
   const slashId = `spHudSlash-${rawId}`;
 
   useEffect(() => {
-    setTimeLeft(getTimeLeft(targetIso));
+    setTimeLeft(getTimeLeft());
     const id = setInterval(() => {
-      setTimeLeft(getTimeLeft(targetIso));
+      setTimeLeft(getTimeLeft());
     }, 1000);
     return () => clearInterval(id);
-  }, [targetIso]);
+  }, []);
 
   const units = [
     { label: 'DAYS', value: timeLeft?.days ?? 0, live: false },
@@ -60,7 +60,7 @@ function CompactHudCountdown({ targetIso }: { targetIso: string }) {
             aria-hidden="true"
             className="inline-block h-1.5 w-1.5 rounded-full bg-[#e0102c] shadow-[0_0_8px_rgba(255,40,70,0.9)]"
           />
-          GRAND FINALS KICKOFF
+          NEXT SERIES COUNTDOWN
         </p>
 
         {/* Fractured Stratum 2 Countdown Numerals + Viscous Blood Spill SVG */}
@@ -136,7 +136,7 @@ function CompactHudCountdown({ targetIso }: { targetIso: string }) {
         />
 
         <p className="relative z-10 mt-1.5 text-[11px] leading-snug text-[var(--sp-muted)]">
-          Sunday Grand Finals &middot; Today 7:00 PM
+          Soon, new series will come
         </p>
       </div>
     </div>
@@ -224,7 +224,7 @@ export const HudBar = forwardRef<HTMLDivElement, { onScrollNext?: () => void }>(
             <div className="hidden h-12 w-[1px] bg-white/10 lg:block" />
 
             {/* 3. DOMINATION SERIES COUNTDOWN */}
-            <CompactHudCountdown targetIso={DOMINATION_FINALE_ISO} />
+            <CompactHudCountdown />
 
             <div className="hidden h-12 w-[1px] bg-white/10 lg:block" />
 

@@ -43,6 +43,7 @@ import { PageShell } from './PageShell';
 import { StatusBadge } from './StatusBadge';
 import { LiveCountdown } from './LiveCountdown';
 import { PoolLeaderboardView } from './PoolLeaderboardView';
+import { GrandFinalsLeaderboard } from './GrandFinalsLeaderboard';
 import { LockedLeaderboardView } from './LockedLeaderboardView';
 import { LockedPoolsView } from './LockedPoolsView';
 import { LockedTeamsView } from './LockedTeamsView';
@@ -65,7 +66,7 @@ export function DominationSeriesHub() {
   const [event, setEvent] = useState<TournamentEvent>(DOMINATION_SERIES_EVENT);
   const [dbConnected, setDbConnected] = useState(false);
   const [teams, setTeams] = useState<Team[]>([]);
-  const [lbScope, setLbScope] = useState<'qualifiers' | 'finale' | 'overall'>('qualifiers');
+  const [lbScope, setLbScope] = useState<'qualifiers' | 'finale'>('finale');
   const [leaderboardPublished, setLeaderboardPublished] = useState(false);
   const [rows, setRows] = useState<LeaderboardRow[]>([]);
   const [poolLeaderboards, setPoolLeaderboards] = useState<PoolLeaderboard[]>([]);
@@ -90,9 +91,9 @@ export function DominationSeriesHub() {
   const connectorBeamRef = useRef<HTMLDivElement>(null);
 
   const loadSeriesLeaderboard = useCallback(
-    (scope: 'qualifiers' | 'finale' | 'overall' = lbScope) => {
+    (scope: 'qualifiers' | 'finale' = lbScope) => {
       setRefreshingLb(true);
-      const apiScope = scope === 'finale' ? 'day-2' : scope === 'qualifiers' ? 'day-1' : 'overall';
+      const apiScope = scope === 'finale' ? 'day-2' : 'day-1';
       apiFetch<{
         leaderboardPublished?: boolean;
         event?: { leaderboardPublished?: boolean } | null;
@@ -656,9 +657,8 @@ export function DominationSeriesHub() {
                 <div className="flex flex-wrap items-center gap-2">
                   {(
                     [
+                      { id: 'finale', label: 'Grand Finals' },
                       { id: 'qualifiers', label: 'Saturday Qualifiers' },
-                      { id: 'finale', label: 'Sunday Finale' },
-                      { id: 'overall', label: 'Overall' },
                     ] as const
                   ).map((tab) => (
                     <button
@@ -689,6 +689,29 @@ export function DominationSeriesHub() {
             <div className="ds-reveal-card mt-8">
               {!leaderboardPublished ? (
                 <LockedLeaderboardView />
+              ) : lbScope === 'finale' ? (
+                rows.length === 0 ? (
+                  <LockedLeaderboardView
+                    eyebrow="Grand Finals · Tonight 7:00 PM"
+                    leadText="ONLY 12"
+                    fracturedWord="SURVIVED."
+                    bleedingLine="The Throne Is Sealed In Blood."
+                    tagline={
+                      <>
+                        12 finalists enter tonight&apos;s{' '}
+                        <span className="font-semibold not-italic text-[#c9142b] drop-shadow-[0_0_12px_rgba(180,0,24,0.65)]">
+                          bloodbath
+                        </span>
+                        . Live Grand Finals standings unlock{' '}
+                        <span className="font-semibold text-[#ede4dc]">
+                          when the first drop turns red.
+                        </span>
+                      </>
+                    }
+                  />
+                ) : (
+                  <GrandFinalsLeaderboard rows={rows} topPlayers={topPlayers} />
+                )
               ) : (
                 <PoolLeaderboardView
                   poolLeaderboards={poolLeaderboards}

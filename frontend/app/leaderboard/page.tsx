@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Crown, RefreshCw, Skull } from 'lucide-react';
 import { PoolLeaderboardView } from '@/components/PoolLeaderboardView';
+import { GrandFinalsLeaderboard } from '@/components/GrandFinalsLeaderboard';
 import { LockedLeaderboardView } from '@/components/LockedLeaderboardView';
 import { PageShell } from '@/components/PageShell';
 import { Scroll3DReveal } from '@/components/Scroll3D';
@@ -37,7 +38,7 @@ export default function LeaderboardPage() {
   const [poolLeaderboards, setPoolLeaderboards] = useState<PoolLeaderboard[]>([]);
   const [defaultPool, setDefaultPool] = useState('all');
   const [topPlayers, setTopPlayers] = useState<TopPlayer[]>([]);
-  const [scope, setScope] = useState('overall');
+  const [scope, setScope] = useState<'day-1' | 'day-2'>('day-2');
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
@@ -46,7 +47,10 @@ export default function LeaderboardPage() {
     const evParam = params.get('event') || params.get('eventSlug') || '';
     const poolParam = params.get('pool') || '';
     if (evParam) setEventSlug(evParam);
-    if (poolParam) setDefaultPool(poolParam);
+    if (poolParam) {
+      setDefaultPool(poolParam);
+      setScope('day-1');
+    }
   }, []);
 
   const loadLeaderboard = async (selectedScope = scope, selectedEvent = eventSlug) => {
@@ -140,16 +144,6 @@ export default function LeaderboardPage() {
                 </select>
               )}
 
-              <select
-                value={scope}
-                onChange={(e) => setScope(e.target.value)}
-                className="rounded-full border border-[var(--sp-red)]/35 bg-[#080607]/85 px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-white focus:border-[var(--sp-red)]"
-              >
-                <option value="overall">Overall Standings</option>
-                <option value="day-1">Day 1</option>
-                <option value="day-2">Day 2</option>
-              </select>
-
               <button
                 type="button"
                 onClick={() => loadLeaderboard(scope, eventSlug)}
@@ -160,23 +154,77 @@ export default function LeaderboardPage() {
               </button>
             </div>
           </div>
+
+          {/* Two Stage Sections: Grand Finals (Default) & Qualifiers */}
+          <div className="mt-8 flex flex-wrap items-center gap-3 border-b border-white/10 pb-4">
+            <button
+              type="button"
+              onClick={() => setScope('day-2')}
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-xs font-bold uppercase tracking-[0.18em] transition-all ${
+                scope === 'day-2'
+                  ? 'sp-clay-pill'
+                  : 'border border-[#780e1c]/60 bg-[#120407] text-white/85 hover:border-[var(--sp-red)] hover:text-white'
+              }`}
+            >
+              <Crown className="h-3.5 w-3.5" />
+              Grand Finals
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setScope('day-1')}
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-xs font-bold uppercase tracking-[0.18em] transition-all ${
+                scope === 'day-1'
+                  ? 'sp-clay-pill'
+                  : 'border border-white/15 bg-[#0a0406] text-[var(--sp-muted)] hover:border-[var(--sp-red)]/60 hover:text-white'
+              }`}
+            >
+              <Skull className="h-3.5 w-3.5" />
+              Qualifiers &middot; Pool A / B / C
+            </button>
+          </div>
         </Scroll3DReveal>
 
-        {leaderboardPublished ? (
-          <>
-            <div className="mt-8">
-              <PoolLeaderboardView
-                poolLeaderboards={poolLeaderboards}
-                rows={rows}
-                topPlayers={topPlayers}
-                searchable
-                defaultPool={defaultPool}
-              />
-            </div>
-          </>
-        ) : (
+        {!leaderboardPublished ? (
           <div className="mt-8">
             <LockedLeaderboardView />
+          </div>
+        ) : scope === 'day-2' ? (
+          rows.length === 0 ? (
+            <div className="mt-8">
+              <LockedLeaderboardView
+                eyebrow="Grand Finals · Tonight 7:00 PM"
+                leadText="ONLY 12"
+                fracturedWord="SURVIVED."
+                bleedingLine="The Throne Is Sealed In Blood."
+                tagline={
+                  <>
+                    12 finalists enter tonight&apos;s{' '}
+                    <span className="font-semibold not-italic text-[#c9142b] drop-shadow-[0_0_12px_rgba(180,0,24,0.65)]">
+                      bloodbath
+                    </span>
+                    . Live Grand Finals standings unlock{' '}
+                    <span className="font-semibold text-[#ede4dc]">
+                      when the first drop turns red.
+                    </span>
+                  </>
+                }
+              />
+            </div>
+          ) : (
+            <div className="mt-8">
+              <GrandFinalsLeaderboard rows={rows} topPlayers={topPlayers} />
+            </div>
+          )
+        ) : (
+          <div className="mt-8">
+            <PoolLeaderboardView
+              poolLeaderboards={poolLeaderboards}
+              rows={rows}
+              topPlayers={topPlayers}
+              searchable
+              defaultPool={defaultPool}
+            />
           </div>
         )}
       </div>
